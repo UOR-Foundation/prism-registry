@@ -80,13 +80,16 @@ async function ownerApps(github, owner) {
       } catch {}
     }
     if (!r.has_pages) return;
-    const base = r.name.toLowerCase() === `${owner.toLowerCase()}.github.io` ? `https://${owner.toLowerCase()}.github.io/` : `https://${owner.toLowerCase()}.github.io/${r.name}/`;
-    try {
-      const meta = await (await fetchWithin(new URL('app.json', base), {}, 15000)).json();
-      if (repoOf(meta.repository).toLowerCase() !== r.full_name.toLowerCase()) return;
-      const holo = await fetchWithin(new URL('app.holo', base), { method: 'HEAD' }, 15000);
-      if (holo.ok) pages.set(r.full_name, new URL(meta.live ?? base).href);
-    } catch {}
+    const site = r.name.toLowerCase() === `${owner.toLowerCase()}.github.io` ? `https://${owner.toLowerCase()}.github.io/` : `https://${owner.toLowerCase()}.github.io/${r.name}/`;
+    // The site root, then app/, where many Prism apps keep their page.
+    for (const base of [site, new URL('app/', site).href]) {
+      try {
+        const meta = await (await fetchWithin(new URL('app.json', base), {}, 15000)).json();
+        if (repoOf(meta.repository).toLowerCase() !== r.full_name.toLowerCase()) continue;
+        const holo = await fetchWithin(new URL('app.holo', base), { method: 'HEAD' }, 15000);
+        if (holo.ok) { pages.set(r.full_name, base); break; }
+      } catch {}
+    }
   });
   return { pages, template };
 }
@@ -101,9 +104,13 @@ export async function discover({ token = null, owners = [], seeds = [], include 
   const add = (fullName, how, pages = null) => {
     if (!/^[\w.-]+\/[\w.-]+$/.test(fullName)) return;
     const key = fullName.toLowerCase();
-    const kept = found.get(key) ?? { fullName, found: new Set(), pages: null };
+    const kept = found.get(key) ?? { fullName, found: new Set(), pages: null, pagesChecked: false, pagesAll: new Set() };
     kept.found.add(how);
-    if (pages) kept.pages = pages;
+    // A Pages URL the owner scan checked (app.json naming the repository, beside app.holo) beats a seed's,
+    // which may name an old spelling of a renamed repository.
+    if (pages && (how === 'pages' || !kept.pagesChecked)) kept.pages = pages;
+    if (pages && how === 'pages') kept.pagesChecked = true;
+    if (pages) kept.pagesAll.add(pages);
     found.set(key, kept);
   };
 
@@ -138,7 +145,7 @@ export async function discover({ token = null, owners = [], seeds = [], include 
     if (repo.private || repo.archived || repo.disabled) return;
     // The commit the default branch points at, read with git (no API call): an unchanged commit needs no rebuild.
     const head = await headOf(repo.full_name, repo.default_branch);
-    candidates.push({ fullName: repo.full_name, defaultBranch: repo.default_branch, head, stars: repo.stargazers_count ?? 0, pushedAt: repo.pushed_at, pages: c.pages, found: [...c.found].sort() });
+    candidates.push({ fullName: repo.full_name, defaultBranch: repo.default_branch, head, stars: repo.stargazers_count ?? 0, pushedAt: repo.pushed_at, pages: c.pages, pagesChecked: c.pagesChecked, pagesAll: [...c.pagesAll], found: [...c.found].sort() });
   });
   // A renamed repository answers under its new name: two spellings found, one repository. Merge them.
   const merged = new Map();
@@ -147,7 +154,8 @@ export async function discover({ token = null, owners = [], seeds = [], include 
     const kept = merged.get(key);
     if (!kept) { merged.set(key, c); continue; }
     kept.found = [...new Set([...kept.found, ...c.found])].sort();
-    kept.pages = kept.pages ?? c.pages;
+    if (c.pagesChecked && !kept.pagesChecked) { kept.pages = c.pages; kept.pagesChecked = true; } else kept.pages = kept.pages ?? c.pages;
+    kept.pagesAll = [...new Set([...kept.pagesAll, ...c.pagesAll])];
   }
   const unique = [...merged.values()].sort((a, b) => a.fullName.toLowerCase().localeCompare(b.fullName.toLowerCase()));
   say(`discovered ${unique.length} candidate repositories`);

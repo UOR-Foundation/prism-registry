@@ -109,16 +109,24 @@ export async function fromSource(candidate, { cloneTimeoutMs = 180e3, buildTimeo
   }
 }
 
-/** Fetch an app its repository already publishes on Pages. */
+/** Fetch an app its repository already publishes on Pages: from each Pages URL known for it, the first that serves one. */
 export async function fromPages(candidate) {
-  const live = new URL(candidate.pages).href;
-  const meta = await (await fetchWithin(new URL('app.json', live), {}, 20e3)).json();
-  if (repoOf(meta.repository).toLowerCase() !== candidate.fullName.toLowerCase()) throw new Error(`the live app.json names ${meta.repository || 'no repository'}, not ${candidate.fullName}`);
-  if (meta.index === false) throw new Error('the live app.json says "index": false');
-  const response = await fetchWithin(new URL('app.holo', live), {}, 120e3);
-  if (!response.ok) throw new Error(`app.holo answered ${response.status}`);
-  const bytes = await bytesWithin(response, HOLO_LIMIT);
-  return { bytes, origin: { kind: 'pages', live }, meta };
+  const reasons = [];
+  for (const url of [...new Set([candidate.pages, ...(candidate.pagesAll ?? [])].filter(Boolean))]) {
+    try {
+      const live = new URL(url).href;
+      const meta = await (await fetchWithin(new URL('app.json', live), {}, 20e3)).json();
+      if (repoOf(meta.repository).toLowerCase() !== candidate.fullName.toLowerCase()) throw new Error(`the live app.json names ${meta.repository || 'no repository'}, not ${candidate.fullName}`);
+      if (meta.index === false) throw new Error('the live app.json says "index": false');
+      const response = await fetchWithin(new URL('app.holo', live), {}, 120e3);
+      if (!response.ok) throw new Error(`app.holo answered ${response.status}`);
+      const bytes = await bytesWithin(response, HOLO_LIMIT);
+      return { bytes, origin: { kind: 'pages', live }, meta };
+    } catch (error) {
+      reasons.push(`${url}: ${error.message}`);
+    }
+  }
+  throw new Error(reasons.join('; ') || 'no Pages URL');
 }
 
 /**
@@ -131,12 +139,12 @@ export async function acquire(candidate) {
     const { commit, projects } = await fromSource(candidate);
     const origin = (dir) => ({ kind: 'source', commit, prismCode: PRISM_CODE_VERSION, ...(dir ? { dir } : {}) });
     const built = projects.map((p) => (p.bytes ? { dir: p.dir, bytes: p.bytes, origin: origin(p.dir) } : { dir: p.dir, error: `source: ${p.error}` }));
-    if (built.some((p) => p.bytes) || !candidate.pages) return built;
+    if (built.some((p) => p.bytes) || !(candidate.pages || candidate.pagesAll?.length)) return built;
     reasons.push(...built.map((p) => p.error));
   } catch (error) {
     reasons.push(`source: ${error.message}`);
   }
-  if (candidate.pages) {
+  if (candidate.pages || candidate.pagesAll?.length) {
     try {
       const { bytes, origin } = await fromPages(candidate);
       return [{ dir: '', bytes, origin }];
