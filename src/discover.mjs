@@ -132,7 +132,16 @@ export async function discover({ token = null, owners = [], seeds = [], include 
     const head = branch.ok ? (await branch.json()).commit?.sha ?? null : null;
     candidates.push({ fullName: repo.full_name, defaultBranch: repo.default_branch, head, stars: repo.stargazers_count ?? 0, pushedAt: repo.pushed_at, pages: c.pages, found: [...c.found].sort() });
   });
-  candidates.sort((a, b) => a.fullName.toLowerCase().localeCompare(b.fullName.toLowerCase()));
-  say(`discovered ${candidates.length} candidate repositories`);
-  return candidates;
+  // A renamed repository answers under its new name: two spellings found, one repository. Merge them.
+  const merged = new Map();
+  for (const c of candidates) {
+    const key = c.fullName.toLowerCase();
+    const kept = merged.get(key);
+    if (!kept) { merged.set(key, c); continue; }
+    kept.found = [...new Set([...kept.found, ...c.found])].sort();
+    kept.pages = kept.pages ?? c.pages;
+  }
+  const unique = [...merged.values()].sort((a, b) => a.fullName.toLowerCase().localeCompare(b.fullName.toLowerCase()));
+  say(`discovered ${unique.length} candidate repositories`);
+  return unique;
 }

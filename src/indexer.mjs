@@ -8,7 +8,7 @@ import { discover } from './discover.mjs';
 import { acquire, PRISM_CODE_VERSION } from './acquire.mjs';
 import { verifyHolo } from './verify.mjs';
 import { appPath, entryOf, indexBytes, indexOf, signalsOf } from './entries.mjs';
-import { artifactOf, hasHolo, holoAt, INDEX_TYPE, publishArtifact, pushHolo, readArtifact, SIGNALS_TYPE } from './mirror.mjs';
+import { artifactOf, hasBlake3, hasHolo, holoAt, INDEX_TYPE, publishArtifact, pushHolo, putBlake3, readArtifact, SIGNALS_TYPE } from './mirror.mjs';
 import { pool, say } from './util.mjs';
 
 /** The latest index any mirror holds, checked by its BLAKE3; null when none has one. */
@@ -101,9 +101,16 @@ export async function runIndexer({ mirrors, token = null, owners = [], seeds = [
     const row = { spec: mirror.spec, ok: true, pushed: 0, healed: 0, error: null };
     try {
       for (const entry of index.apps) {
-        if (await hasHolo(mirror, entry.path, entry.address)) continue;
-        const bytes = fresh.get(entry.path) ?? (await holoFromMirrors(mirrors.filter((m) => m !== mirror), entry));
+        const present = await hasHolo(mirror, entry.path, entry.address);
+        if (present && (await hasBlake3(mirror, entry.path, entry.address))) continue;
+        // From this run, else from another mirror, else (for a missing BLAKE3 copy) from this mirror's own tag.
+        const bytes = fresh.get(entry.path) ?? (await holoFromMirrors([...mirrors.filter((m) => m !== mirror), mirror], entry));
         if (!bytes) throw new Error(`no mirror holds ${entry.path} ${entry.address}`);
+        if (present) {
+          await putBlake3(mirror, entry.path, bytes, entry.address);
+          row.healed++;
+          continue;
+        }
         await pushHolo(mirror, entry.path, bytes, entry.address);
         if (fresh.has(entry.path)) row.pushed++;
         else row.healed++;

@@ -75,6 +75,15 @@ jobs:
             if (got !== process.argv[1]) { console.error(`kappa served ${got}, expected ${process.argv[1]}`); process.exit(1); }
             console.log(`kappa serves ${got} by its BLAKE3 address`);
           ' "$address"
+          index=$(jq -r '.blake3' read.json)
+          curl -fsS "http://127.0.0.1:5000/v2/prism/index/blobs/$index" -o index.bin
+          node --input-type=module -e '
+            import { readFileSync } from "node:fs";
+            import { blake3Hex } from "prism-code";
+            const got = `blake3:${blake3Hex(readFileSync("index.bin"))}`;
+            if (got !== process.argv[1]) { console.error(`kappa served the index as ${got}, expected ${process.argv[1]}`); process.exit(1); }
+            console.log(`kappa serves the index ${got} by its BLAKE3`);
+          ' "$index"
       - name: kappa log
         if: failure()
         run: tail -100 "$RUNNER_TEMP/kappa.log"

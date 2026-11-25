@@ -58,6 +58,33 @@ export function referenceOf(mirror, path, tag = 'latest') {
 const options = (mirror) => (mirror.kind === 'store' ? {} : { plainHttp: mirror.plainHttp, fetch: mirror.fetch });
 const endpoint = (mirror, path) => openEndpoint(parseReference(referenceOf(mirror, path)), options(mirror));
 
+/** Whether a mirror stores blobs under BLAKE3 digests natively (a kappa node; ghcr.io refuses them). */
+export const takesBlake3 = (mirror) => mirror.kind === 'registry' && mirror.host !== 'ghcr.io';
+
+const blake3Url = (mirror, path, address) => `${mirror.public}/v2/${repositoryName(mirror, path)}/blobs/${address}`;
+
+/**
+ * Store bytes under their BLAKE3 digest with kappa's one-step PUT, which kappa checks against the bytes. prism-code
+ * uploads in two steps and sends the BLAKE3 as `?also=` on the second; kappa honors `also` only on the one-step
+ * PUT, so the BLAKE3 copy is written here directly.
+ */
+export async function putBlake3(mirror, path, bytes, address) {
+  if (!takesBlake3(mirror)) return false;
+  const send = mirror.fetch ?? fetch;
+  const head = await send(blake3Url(mirror, path, address), { method: 'HEAD' });
+  if (head.ok) return false;
+  const put = await send(blake3Url(mirror, path, address), { method: 'PUT', headers: { 'content-type': 'application/octet-stream' }, body: bytes });
+  if (put.status !== 201 && put.status !== 200) throw new Error(`${mirror.host} refused ${address} (${put.status}): ${(await put.text()).slice(0, 200)}`);
+  return true;
+}
+
+/** Whether a kappa mirror serves a holo by its BLAKE3 address (true for mirrors that cannot). */
+export async function hasBlake3(mirror, path, address) {
+  if (!takesBlake3(mirror)) return true;
+  const response = await (mirror.fetch ?? fetch)(blake3Url(mirror, path, address), { method: 'HEAD' }).catch(() => null);
+  return Boolean(response?.ok);
+}
+
 /** The tag naming a holo by its address, the BLAKE3 of all its bytes. `pull <repo>@blake3:<address>` resolves it. */
 export const addressTag = (address) => `blake3-${address.slice('blake3:'.length)}`;
 
@@ -70,6 +97,7 @@ export async function pushHolo(mirror, path, bytes, address) {
   const to = endpoint(mirror, path);
   const { bytes: manifestBytes } = await to.getManifest(result.digest);
   await to.tagManifest(addressTag(address), manifestBytes);
+  await putBlake3(mirror, path, bytes, address);
   return { digest: result.digest, layer: result.layer?.digest ?? null };
 }
 
@@ -113,6 +141,7 @@ export async function publishArtifact(mirror, path, artifact, tags = ['latest'])
   await to.putBlob(artifact.layer.digest, artifact.bytes, { also: artifact.blake3 });
   await to.putManifest(artifact.digest, artifact.manifestBytes);
   for (const tag of [...tags, `blake3-${artifact.blake3.slice('blake3:'.length)}`]) await to.tagManifest(tag, artifact.manifestBytes);
+  await putBlake3(mirror, path, artifact.bytes, artifact.blake3);
   return artifact.digest;
 }
 
