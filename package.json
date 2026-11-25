@@ -1,0 +1,22 @@
+{
+  "name": "prism-registry",
+  "version": "0.1.0",
+  "private": true,
+  "description": "A decentralized kappa registry of every Prism app, addressed by BLAKE3.",
+  "type": "module",
+  "engines": {
+    "node": ">=22"
+  },
+  "bin": {
+    "prism-registry": "bin/prism-registry.mjs"
+  },
+  "scripts": {
+    "index": "node bin/prism-registry.mjs index",
+    "read": "node bin/prism-registry.mjs read",
+    "test": "node --test test/*.test.mjs"
+  },
+  "dependencies": {
+    "prism-code": "0.11.4"
+  },
+  "license": "MIT OR Apache-2.0"
+}

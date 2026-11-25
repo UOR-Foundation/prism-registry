@@ -1,0 +1,128 @@
+// One indexer run: discover, build or fetch, verify, publish to every mirror, write the index and the signals.
+//
+// It is incremental: an app whose default branch has not moved since the last index (same commit, same
+// prism-code) keeps its entry without a rebuild. It is self-healing: a mirror missing an app's holo gets it from any
+// mirror that has it, checked by its BLAKE3 before it is written. And it is safe to run anywhere, by anyone: what it
+// writes is decided by the apps' bytes, so independent runs converge on the same index BLAKE3.
+import { discover } from './discover.mjs';
+import { acquire, PRISM_CODE_VERSION } from './acquire.mjs';
+import { verifyHolo } from './verify.mjs';
+import { appPath, entryOf, indexBytes, indexOf, signalsOf } from './entries.mjs';
+import { artifactOf, hasHolo, holoAt, INDEX_TYPE, publishArtifact, pushHolo, readArtifact, SIGNALS_TYPE } from './mirror.mjs';
+import { pool, say } from './util.mjs';
+
+/** The latest index any mirror holds, checked by its BLAKE3; null when none has one. */
+export async function previousIndex(mirrors) {
+  for (const mirror of mirrors) {
+    try {
+      const { bytes, blake3 } = await readArtifact(mirror, 'index');
+      const index = JSON.parse(new TextDecoder().decode(bytes));
+      if (Array.isArray(index.apps)) return { index, blake3, from: mirror.spec };
+    } catch {}
+  }
+  return null;
+}
+
+/** The holo's bytes from whichever mirror has them, checked against the entry's BLAKE3 address. */
+async function holoFromMirrors(mirrors, entry) {
+  for (const mirror of mirrors) {
+    const bytes = await holoAt(mirror, entry.path, entry.address);
+    if (bytes) return bytes;
+  }
+  return null;
+}
+
+/**
+ * @param {object} config
+ * @param {object[]} config.mirrors  parsed mirrors (`parseMirror`), written in order; the first that answers is read
+ * @param {string|null} config.token  a GitHub token, for code search and rate limits; never given to a build
+ * @param {string[]} [config.owners]  owners whose Pages sites are scanned
+ * @param {object[]} [config.seeds]  { repository, live } entries to carry over (the previous registry's index)
+ * @param {string[]} [config.include]  repositories always considered
+ * @param {string[]} [config.exclude]  repositories never listed
+ * @param {boolean} [config.dryRun]  build and verify, write nothing
+ * @param {number} [config.builds]  builds at once
+ */
+export async function runIndexer({ mirrors, token = null, owners = [], seeds = [], include = [], exclude = [], only = false, dryRun = false, builds = 2 }) {
+  const at = new Date().toISOString();
+  const previous = await previousIndex(mirrors);
+  say(previous ? `previous index ${previous.blake3} from ${previous.from}, ${previous.index.apps.length} apps` : 'no previous index: a first run');
+  const before = new Map();
+  for (const app of previous?.index.apps ?? []) {
+    const key = app.repository.toLowerCase();
+    before.set(key, [...(before.get(key) ?? []), app]);
+  }
+
+  const candidates = await discover({ token, owners, seeds, include, exclude, only });
+  const entries = [];
+  const fresh = new Map(); // repository -> holo bytes built or fetched in this run
+  const rejected = [];
+  const stars = {};
+  await pool(candidates, builds, async (candidate) => {
+    stars[candidate.fullName.toLowerCase()] = candidate.stars;
+    // Built from this very commit with this very prism-code: the earlier entries stand, with no rebuild.
+    const kept = before.get(`https://github.com/${candidate.fullName}`.toLowerCase()) ?? [];
+    if (kept.length && kept.every((app) => app.origin.kind === 'source' && app.origin.commit === candidate.head && app.origin.prismCode === PRISM_CODE_VERSION)) {
+      entries.push(...kept);
+      return;
+    }
+    const reject = (dir, reason) => {
+      rejected.push({ repository: `https://github.com/${candidate.fullName}`, ...(dir ? { dir } : {}), found: candidate.found, reason: String(reason).slice(0, 500) });
+      say(`rejected ${candidate.fullName}${dir ? `/${dir}` : ''}: ${String(reason).slice(0, 200)}`);
+    };
+    let results;
+    try {
+      results = await acquire(candidate);
+    } catch (error) {
+      reject('', error.message);
+      return;
+    }
+    for (const result of results) {
+      if (result.error) { reject(result.dir, result.error); continue; }
+      try {
+        const verdict = await verifyHolo(result.bytes);
+        const entry = entryOf(candidate.fullName, verdict, result.origin, result.bytes);
+        entries.push(entry);
+        fresh.set(entry.path, result.bytes);
+        say(`verified ${candidate.fullName}${result.dir ? `/${result.dir}` : ''}: ${verdict.name}, ${verdict.examples.passed}/${verdict.examples.total} examples, ${verdict.address} (${result.origin.kind})`);
+      } catch (error) {
+        reject(result.dir, error.message);
+      }
+    }
+  });
+
+  const index = indexOf(entries, PRISM_CODE_VERSION);
+  const artifact = await artifactOf(indexBytes(index), INDEX_TYPE, 'Prism app index');
+  say(`index ${artifact.blake3}: ${index.apps.length} apps, ${rejected.length} rejected, ${fresh.size} built or fetched this run`);
+  if (dryRun) return { index, blake3: artifact.blake3, rejected, mirrors: [] };
+
+  const report = [];
+  for (const mirror of mirrors) {
+    const row = { spec: mirror.spec, ok: true, pushed: 0, healed: 0, error: null };
+    try {
+      for (const entry of index.apps) {
+        if (await hasHolo(mirror, entry.path, entry.address)) continue;
+        const bytes = fresh.get(entry.path) ?? (await holoFromMirrors(mirrors.filter((m) => m !== mirror), entry));
+        if (!bytes) throw new Error(`no mirror holds ${entry.path} ${entry.address}`);
+        await pushHolo(mirror, entry.path, bytes, entry.address);
+        if (fresh.has(entry.path)) row.pushed++;
+        else row.healed++;
+      }
+      await publishArtifact(mirror, 'index', artifact);
+    } catch (error) {
+      row.ok = false;
+      row.error = String(error.message).slice(0, 300);
+    }
+    report.push(row);
+    say(`mirror ${mirror.spec}: ${row.ok ? `ok, ${row.pushed} pushed, ${row.healed} healed` : `failed: ${row.error}`}`);
+  }
+  const signals = signalsOf({ index: artifact.blake3, at, prismCode: PRISM_CODE_VERSION, candidates: candidates.length, stars, rejected: rejected.sort((a, b) => a.repository.localeCompare(b.repository)), mirrors: report });
+  const signalsArtifact = await artifactOf(new TextEncoder().encode(JSON.stringify(signals)), SIGNALS_TYPE, 'Prism registry signals');
+  for (const mirror of mirrors.filter((m, i) => report[i].ok)) {
+    try { await publishArtifact(mirror, 'signals', signalsArtifact); } catch (error) { say(`signals on ${mirror.spec} failed: ${error.message}`); }
+  }
+  if (!report.some((row) => row.ok)) throw new Error('no mirror took the index');
+  return { index, blake3: artifact.blake3, rejected, mirrors: report };
+}
+
+export { appPath };

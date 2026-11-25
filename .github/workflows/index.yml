@@ -1,0 +1,80 @@
+# Keeps the registry current with no hand in it: every 30 minutes it discovers every Prism app on GitHub, builds
+# each from source with the pinned prism-code (or fetches what its Pages site serves), verifies it and replays every
+# example, then writes every mirror and publishes the static mirror on GitHub Pages.
+#
+# Mirrors: ghcr.io/<owner>/prism-registry always (GITHUB_TOKEN, no secret to create), plus every kappa node named in
+# the repository variable KAPPA_MIRRORS (comma separated, e.g. https://kappa.example.org/prism), with their static
+# bearer tokens in the secret KAPPA_MIRROR_TOKENS ({"kappa.example.org":"<token>"}). PRISM_DISCOVERY_TOKEN, a
+# fine-grained token with no permissions beyond public read, lets GitHub code search find every app made with
+# `npx prism-code@latest init`; without it, discovery uses topics, Pages sites and the previous registry only.
+name: index
+
+on:
+  schedule:
+    - cron: "*/30 * * * *"
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  packages: write
+  pages: write
+  id-token: write
+
+concurrency:
+  group: index
+  cancel-in-progress: false
+
+jobs:
+  index:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: 22
+      - run: npm ci --no-audit --no-fund
+
+      - name: Name the mirrors
+        id: mirrors
+        run: |
+          owner=$(printf '%s' "${{ github.repository_owner }}" | tr '[:upper:]' '[:lower:]')
+          mirrors="ghcr.io/$owner/prism-registry"
+          if [ -n "${{ vars.KAPPA_MIRRORS }}" ]; then mirrors="$mirrors,${{ vars.KAPPA_MIRRORS }}"; fi
+          echo "list=$mirrors" >> "$GITHUB_OUTPUT"
+          echo "base=https://$owner.github.io/${{ github.event.repository.name }}" >> "$GITHUB_OUTPUT"
+
+      - name: Index every Prism app
+        env:
+          PRISM_MIRRORS: ${{ steps.mirrors.outputs.list }}
+          PRISM_MIRROR_TOKENS: ${{ secrets.KAPPA_MIRROR_TOKENS }}
+          PRISM_DISCOVERY_TOKEN: ${{ secrets.PRISM_DISCOVERY_TOKEN }}
+          GITHUB_TOKEN: ${{ github.token }}
+        run: node bin/prism-registry.mjs index --out index-report.json
+
+      - name: Write the static mirror
+        env:
+          PRISM_MIRRORS: ${{ steps.mirrors.outputs.list }}
+          PRISM_MIRROR_TOKENS: ${{ secrets.KAPPA_MIRROR_TOKENS }}
+          GITHUB_TOKEN: ${{ github.token }}
+        run: node bin/prism-registry.mjs site --out site --base "${{ steps.mirrors.outputs.base }}"
+
+      - name: Report
+        if: always()
+        run: |
+          {
+            echo "## Prism registry"
+            test -f site/index/current.json && jq -r '"Index \(.blake3): \(.apps) apps, \(.rejected) rejected"' site/index/current.json
+            test -f index-report.json && jq -r '.mirrors[] | "- \(.spec): \(if .ok then "ok, \(.pushed) pushed, \(.healed) healed" else "failed: \(.error)" end)"' index-report.json
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - uses: actions/upload-pages-artifact@56afc609e74202658d3ffba0e8f6dda462b719fa
+        with:
+          path: site
+      - id: deploy
+        uses: actions/deploy-pages@d6db90164ac5ed86f2b6aed7e0febac5b3c0c03e

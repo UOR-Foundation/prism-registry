@@ -1,0 +1,80 @@
+# The end-to-end tests on two local mirrors, and the same pipeline against a real kappa node built from
+# UOR-Foundation/kappa-registry at a pinned commit: push, read back, and fetch the holo by its BLAKE3 address.
+name: test
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  mirrors:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: 22
+      - run: npm ci --no-audit --no-fund
+      - run: npm test
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+
+  kappa:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          repository: UOR-Foundation/kappa-registry
+          ref: b5e2c1f849f9cb87677c3b3964532d31bc6e87d8
+          path: kappa
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0
+        with:
+          workspaces: kappa
+      - name: Build kappa-server
+        working-directory: kappa
+        run: |
+          rustup toolchain install 1.95.0 --profile minimal
+          cargo +1.95.0 build --release -p kappa-server
+      - name: Start a kappa node
+        run: |
+          mkdir -p "$RUNNER_TEMP/kappa-data"
+          KAPPA_STORE_ROOT="$RUNNER_TEMP/kappa-data" KAPPA_LISTEN_ADDR=127.0.0.1:5000 KAPPA_DISK_PRESSURE_THRESHOLD_MB=100 \
+            nohup kappa/target/release/kappa-server > "$RUNNER_TEMP/kappa.log" 2>&1 &
+          for i in $(seq 1 60); do curl -fsS http://127.0.0.1:5000/v2/ > /dev/null && exit 0; sleep 1; done
+          cat "$RUNNER_TEMP/kappa.log"; exit 1
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: 22
+      - run: npm ci --no-audit --no-fund
+      - name: Index an app into kappa, twice, and read it back
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: |
+          node bin/prism-registry.mjs index --mirror http://127.0.0.1:5000/prism --include humuhumu33/Casino --only --out first.json
+          node bin/prism-registry.mjs index --mirror http://127.0.0.1:5000/prism --include humuhumu33/Casino --only --out second.json
+          test "$(jq -r .index first.json)" = "$(jq -r .index second.json)"
+          node bin/prism-registry.mjs read --mirror http://127.0.0.1:5000/prism --out read.json
+          jq -e '.index.apps | length == 1' read.json
+      - name: Fetch the holo from kappa by its BLAKE3 address, and check it
+        run: |
+          address=$(jq -r '.index.apps[0].address' read.json)
+          path=$(jq -r '.index.apps[0].path' read.json)
+          curl -fsS "http://127.0.0.1:5000/v2/prism/$path/blobs/$address" -o app.holo
+          node --input-type=module -e '
+            import { readFileSync } from "node:fs";
+            import { blake3Hex } from "prism-code";
+            const bytes = readFileSync("app.holo");
+            const got = `blake3:${blake3Hex(bytes)}`;
+            if (got !== process.argv[1]) { console.error(`kappa served ${got}, expected ${process.argv[1]}`); process.exit(1); }
+            console.log(`kappa serves ${got} by its BLAKE3 address`);
+          ' "$address"
+      - name: kappa log
+        if: failure()
+        run: tail -100 "$RUNNER_TEMP/kappa.log"
