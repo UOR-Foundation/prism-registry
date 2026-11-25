@@ -5,7 +5,7 @@ A decentralized registry of every Prism app, addressed by BLAKE3 and kept in kap
 Every app made with `npx prism-code@latest init` is found on GitHub, built from source with a pinned prism-code,
 verified, and has every acceptance example replayed. Then it is written to every mirror: kappa nodes, `ghcr.io`, and
 a static copy on GitHub Pages. Nothing in the app's repository has to change, and no server has to run. A scheduled
-GitHub Action does all of it every 30 minutes.
+GitHub Action does all of it every 15 minutes.
 
 No mirror is trusted. Every app is named by the BLAKE3 of its bytes, and the index by the BLAKE3 of its canonical
 JSON. A reader checks both, and mirrors agree exactly when their index hashes are equal.
@@ -13,7 +13,8 @@ JSON. A reader checks both, and mirrors agree exactly when their index hashes ar
 ## How an app gets listed
 
 1. **Found.** The registry finds the app through any of these, and the app needs none of them in particular:
-   - GitHub code search for the template's marks: `template.lock` naming `UOR-Foundation/template`, and `prism.project`.
+   - GitHub code search for the template's marks: `template.lock` naming `UOR-Foundation/template`, `prism.project`,
+     and a `prism.toml` with a `[model]` section. The workflow's own token is enough.
    - Every public repository of a known owner, checked for the same marks. This needs no token.
    - Pages sites serving `app.json` beside `app.holo`.
    - The `prism-app` topic, which lists an app at once.
@@ -83,7 +84,7 @@ No token is ever given to a build.
 
 ## Automation
 
-- **`.github/workflows/index.yml`** runs every 30 minutes. It always writes `ghcr.io/<owner>/prism-registry`,
+- **`.github/workflows/index.yml`** runs every 15 minutes. It always writes `ghcr.io/<owner>/prism-registry`,
   using `GITHUB_TOKEN`, so there is no secret to create. It also writes every kappa node in the repository variable
   `KAPPA_MIRRORS`, using the tokens in the secret `KAPPA_MIRROR_TOKENS`. Then it publishes the static mirror to Pages.
 - **`.github/workflows/test.yml`** runs the end-to-end tests. It also builds a kappa node from

@@ -1,4 +1,4 @@
-# Keeps the registry current with no hand in it: every 30 minutes it discovers every Prism app on GitHub, builds
+# Keeps the registry current with no hand in it: every 15 minutes it discovers every Prism app on GitHub, builds
 # each from source with the pinned prism-code (or fetches what its Pages site serves), verifies it and replays every
 # example, then writes every mirror and publishes the static mirror on GitHub Pages.
 #
@@ -11,7 +11,7 @@ name: index
 
 on:
   schedule:
-    - cron: "*/30 * * * *"
+    - cron: "*/15 * * * *"
   push:
     branches: [main]
   workflow_dispatch:

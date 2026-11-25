@@ -4,13 +4,22 @@
 // UOR-Foundation/template, and `prism.project`. GitHub code search finds both. Apps published the older way (a
 // Pages site serving app.json and app.holo) are found by scanning the Pages sites of known owners, and anyone can
 // opt in at once with the `prism-app` topic. Each candidate is then built or fetched, and verified, before it counts.
+import { execFile } from 'node:child_process';
 import { fetchWithin, pool, repoOf, say } from './util.mjs';
+
+/** The commit a branch points at, from `git ls-remote`: no API call, no rate limit. */
+function headOf(fullName, branch) {
+  return new Promise((done) => {
+    execFile('git', ['ls-remote', `https://github.com/${fullName}.git`, `refs/heads/${branch}`], { timeout: 30000, env: { PATH: process.env.PATH ?? '', GIT_TERMINAL_PROMPT: '0', HOME: process.env.HOME ?? '', USERPROFILE: process.env.USERPROFILE ?? '', SystemRoot: process.env.SystemRoot ?? '' } }, (error, stdout) => done(error ? null : (/^[0-9a-f]{40}/.exec(stdout)?.[0] ?? null)));
+  });
+}
 
 const API = 'https://api.github.com';
 
 export const CODE_QUERIES = [
   '"UOR-Foundation/template" filename:template.lock',
   'filename:prism.project',
+  '"[model]" filename:prism.toml',
 ];
 export const TOPIC = 'prism-app';
 
@@ -127,9 +136,8 @@ export async function discover({ token = null, owners = [], seeds = [], include 
     if (!response.ok) return;
     const repo = await response.json();
     if (repo.private || repo.archived || repo.disabled) return;
-    // The commit the default branch points at: an unchanged commit needs no rebuild.
-    const branch = await github(`/repos/${repo.full_name}/branches/${encodeURIComponent(repo.default_branch)}`);
-    const head = branch.ok ? (await branch.json()).commit?.sha ?? null : null;
+    // The commit the default branch points at, read with git (no API call): an unchanged commit needs no rebuild.
+    const head = await headOf(repo.full_name, repo.default_branch);
     candidates.push({ fullName: repo.full_name, defaultBranch: repo.default_branch, head, stars: repo.stargazers_count ?? 0, pushedAt: repo.pushed_at, pages: c.pages, found: [...c.found].sort() });
   });
   // A renamed repository answers under its new name: two spellings found, one repository. Merge them.
