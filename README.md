@@ -108,8 +108,9 @@ and its holo served from `holo/<address>.holo`.
 
 `forks.json` names a fork, the branch on it that builds, and the repository it stands in for. The registry builds
 that branch like any other app and lists it in that repository's place, so an app runs in the holospace before its
-owner has merged the change that makes it publish a holo. Once the owner's repository is listed itself, the fork's
-entry is dropped on the next run.
+owner has merged the change that makes it publish a holo. Once the owner's repository builds the app from its own source, the
+fork's entry is dropped on the next run. Until then, the fork's entry also replaces a holo the owner's Pages site
+serves, since replacing that is what the fork is for.
 
 ## Opting out
 

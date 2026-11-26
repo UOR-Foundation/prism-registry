@@ -93,14 +93,18 @@ export async function runIndexer({ mirrors, token = null, owners = [], seeds = [
     }
   });
 
-  // Once the upstream publishes the app itself, its own entry replaces the fork's.
-  const listed = new Set(entries.filter((e) => !e.upstream).map((e) => e.repository.toLowerCase()));
+  // A fork stands in for its upstream until the upstream builds the app from its own source: then the upstream's entry
+  // replaces the fork's. Until then the fork's entry replaces whatever the upstream's Pages site serves, which is what
+  // the fork exists to change.
+  const built = new Set(entries.filter((e) => !e.upstream && e.origin.kind === 'source').map((e) => e.repository.toLowerCase()));
+  const standing = new Set(entries.filter((e) => e.upstream && !built.has(e.upstream.toLowerCase())).map((e) => e.upstream.toLowerCase()));
   for (let i = entries.length - 1; i >= 0; i--) {
-    if (entries[i].upstream && listed.has(entries[i].upstream.toLowerCase())) {
-      say(`dropped ${entries[i].repository}: its upstream ${entries[i].upstream} is listed`);
-      fresh.delete(entries[i].path);
-      entries.splice(i, 1);
-    }
+    const e = entries[i];
+    const drop = e.upstream ? built.has(e.upstream.toLowerCase()) : standing.has(e.repository.toLowerCase());
+    if (!drop) continue;
+    say(e.upstream ? `dropped ${e.repository}: its upstream ${e.upstream} builds the app itself` : `dropped ${e.repository}'s Pages holo: the fork that stands in for it is listed`);
+    fresh.delete(e.path);
+    entries.splice(i, 1);
   }
   const index = indexOf(entries, PRISM_CODE_VERSION);
   const artifact = await artifactOf(indexBytes(index), INDEX_TYPE, 'Prism app index');

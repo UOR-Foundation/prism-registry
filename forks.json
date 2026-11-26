@@ -1,5 +1,5 @@
 {
-  "_": "Forks the registry builds from a pinned branch and lists in place of their upstream, until the upstream publishes the app itself; then the fork's entry is dropped on its own. Each fork names the branch that builds, and the repository it stands in for.",
+  "_": "Forks the registry builds from a pinned branch and lists in place of their upstream, until the upstream builds the app from its own source; then the fork's entry is dropped on its own. Each fork names the branch that builds, and the repository it stands in for.",
   "forks": [
     {
       "fork": "humuhumu33/prism-serpent",
@@ -15,6 +15,11 @@
       "fork": "humuhumu33/frontiers-and-foundations",
       "branch": "verified-holo",
       "upstream": "afflom/frontiers-and-foundations"
+    },
+    {
+      "fork": "humuhumu33/uor-cs1.618",
+      "branch": "verified-holo",
+      "upstream": "R4-Laboratories/uor-cs1.618"
     }
   ]
 }
