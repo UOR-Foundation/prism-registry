@@ -16,7 +16,7 @@
     "test": "node --test test/*.test.mjs"
   },
   "dependencies": {
-    "prism-code": "0.11.4"
+    "prism-code": "0.11.5"
   },
   "license": "MIT OR Apache-2.0"
 }

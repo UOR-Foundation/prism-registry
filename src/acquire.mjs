@@ -80,7 +80,7 @@ export async function fromSource(candidate, { cloneTimeoutMs = 180e3, buildTimeo
     await import('node:fs/promises').then((fs) => fs.mkdir(home, { recursive: true }));
     const env = bareEnvironment(home);
     const url = `https://github.com/${candidate.fullName}.git`;
-    const clone = await run('git', ['-c', 'core.longpaths=true', 'clone', '--quiet', '--depth', '1', '--no-tags', '--branch', candidate.defaultBranch, url, checkout], { cwd: dir, env, timeoutMs: cloneTimeoutMs });
+    const clone = await run('git', ['-c', 'core.longpaths=true', '-c', 'core.autocrlf=false', 'clone', '--quiet', '--depth', '1', '--no-tags', '--branch', candidate.defaultBranch, url, checkout], { cwd: dir, env, timeoutMs: cloneTimeoutMs });
     if (clone.code !== 0) throw new Error(`git clone failed: ${clone.stderr.trim().split('\n').pop()}`);
     const commit = (await run('git', ['rev-parse', 'HEAD'], { cwd: checkout, env, timeoutMs: 30e3 })).stdout.trim();
     const dirs = await projectDirs(checkout);
