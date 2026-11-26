@@ -8,7 +8,7 @@ import { execFile } from 'node:child_process';
 import { fetchWithin, pool, repoOf, say } from './util.mjs';
 
 /** The commit a branch points at, from `git ls-remote`: no API call, no rate limit. */
-function headOf(fullName, branch) {
+export function headOf(fullName, branch) {
   return new Promise((done) => {
     execFile('git', ['ls-remote', `https://github.com/${fullName}.git`, `refs/heads/${branch}`], { timeout: 30000, env: { PATH: process.env.PATH ?? '', GIT_TERMINAL_PROMPT: '0', HOME: process.env.HOME ?? '', USERPROFILE: process.env.USERPROFILE ?? '', SystemRoot: process.env.SystemRoot ?? '' } }, (error, stdout) => done(error ? null : (/^[0-9a-f]{40}/.exec(stdout)?.[0] ?? null)));
   });

@@ -1,0 +1,4 @@
+{
+  "_": "Forks the registry builds from a pinned branch and lists in place of their upstream, until the upstream publishes the app itself; then the fork's entry is dropped on its own. Each fork names the branch that builds, and the repository it stands in for.",
+  "forks": []
+}

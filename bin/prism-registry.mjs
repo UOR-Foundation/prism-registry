@@ -10,7 +10,7 @@
 // Mirrors also come from PRISM_MIRRORS (comma separated). Static bearer tokens for kappa nodes come from
 // PRISM_MIRROR_TOKENS, a JSON object of host to token. GITHUB_TOKEN (or PRISM_DISCOVERY_TOKEN, for code search)
 // is used for GitHub's API only and is never given to a build.
-import { writeFile } from 'node:fs/promises';
+import { readFile, writeFile } from 'node:fs/promises';
 import { parseArgs } from 'node:util';
 import { parseMirror } from '../src/mirror.mjs';
 import { runIndexer } from '../src/indexer.mjs';
@@ -71,6 +71,7 @@ if (command === 'index') {
     seeds: values['no-seeds'] ? [] : await seeds(),
     include: values.include ?? [],
     exclude: values.exclude ?? [],
+    forks: JSON.parse(await readFile(new URL('../forks.json', import.meta.url), 'utf8')).forks,
     only: values.only ?? false,
     dryRun: values['dry-run'] ?? false,
     builds: Number(values.builds ?? 2),

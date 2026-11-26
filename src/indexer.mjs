@@ -4,7 +4,7 @@
 // prism-code) keeps its entry without a rebuild. It is self-healing: a mirror missing an app's holo gets it from any
 // mirror that has it, checked by its BLAKE3 before it is written. And it is safe to run anywhere, by anyone: what it
 // writes is decided by the apps' bytes, so independent runs converge on the same index BLAKE3.
-import { discover } from './discover.mjs';
+import { discover, headOf } from './discover.mjs';
 import { acquire, PRISM_CODE_VERSION } from './acquire.mjs';
 import { verifyHolo } from './verify.mjs';
 import { appPath, entryOf, indexBytes, indexOf, signalsOf } from './entries.mjs';
@@ -43,7 +43,7 @@ async function holoFromMirrors(mirrors, entry) {
  * @param {boolean} [config.dryRun]  build and verify, write nothing
  * @param {number} [config.builds]  builds at once
  */
-export async function runIndexer({ mirrors, token = null, owners = [], seeds = [], include = [], exclude = [], only = false, dryRun = false, builds = 2 }) {
+export async function runIndexer({ mirrors, token = null, owners = [], seeds = [], include = [], exclude = [], forks = [], only = false, dryRun = false, builds = 2 }) {
   const at = new Date().toISOString();
   const previous = await previousIndex(mirrors);
   say(previous ? `previous index ${previous.blake3} from ${previous.from}, ${previous.index.apps.length} apps` : 'no previous index: a first run');
@@ -53,7 +53,9 @@ export async function runIndexer({ mirrors, token = null, owners = [], seeds = [
     before.set(key, [...(before.get(key) ?? []), app]);
   }
 
-  const candidates = await discover({ token, owners, seeds, include, exclude, only });
+  // A fork (forks.json) is built from its pinned branch, never found by search, and stands in for its upstream.
+  const candidates = await discover({ token, owners, seeds, include, exclude: [...exclude, ...forks.map((f) => f.fork)], only });
+  for (const f of forks) candidates.push({ fullName: f.fork, defaultBranch: f.branch, head: await headOf(f.fork, f.branch), stars: 0, pages: null, pagesAll: [], found: ['fork'], upstream: f.upstream });
   const entries = [];
   const fresh = new Map(); // repository -> holo bytes built or fetched in this run
   const rejected = [];
@@ -81,7 +83,7 @@ export async function runIndexer({ mirrors, token = null, owners = [], seeds = [
       if (result.error) { reject(result.dir, result.error); continue; }
       try {
         const verdict = await verifyHolo(result.bytes);
-        const entry = entryOf(candidate.fullName, verdict, result.origin, result.bytes);
+        const entry = entryOf(candidate.fullName, verdict, result.origin, result.bytes, candidate.upstream ?? null);
         entries.push(entry);
         fresh.set(entry.path, result.bytes);
         say(`verified ${candidate.fullName}${result.dir ? `/${result.dir}` : ''}: ${verdict.name}, ${verdict.examples.passed}/${verdict.examples.total} examples, ${verdict.address} (${result.origin.kind})`);
@@ -91,6 +93,15 @@ export async function runIndexer({ mirrors, token = null, owners = [], seeds = [
     }
   });
 
+  // Once the upstream publishes the app itself, its own entry replaces the fork's.
+  const listed = new Set(entries.filter((e) => !e.upstream).map((e) => e.repository.toLowerCase()));
+  for (let i = entries.length - 1; i >= 0; i--) {
+    if (entries[i].upstream && listed.has(entries[i].upstream.toLowerCase())) {
+      say(`dropped ${entries[i].repository}: its upstream ${entries[i].upstream} is listed`);
+      fresh.delete(entries[i].path);
+      entries.splice(i, 1);
+    }
+  }
   const index = indexOf(entries, PRISM_CODE_VERSION);
   const artifact = await artifactOf(indexBytes(index), INDEX_TYPE, 'Prism app index');
   say(`index ${artifact.blake3}: ${index.apps.length} apps, ${rejected.length} rejected, ${fresh.size} built or fetched this run`);

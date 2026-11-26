@@ -104,6 +104,13 @@ The static mirror serves `index/current.json` in the exact shape registry.uor.fo
 Checked locally: the store's unchanged `catalog.mjs` read this pointer and listed Casino, with 122 of 122 examples
 and its holo served from `holo/<address>.holo`.
 
+## Forks that stand in
+
+`forks.json` names a fork, the branch on it that builds, and the repository it stands in for. The registry builds
+that branch like any other app and lists it in that repository's place, so an app runs in the holospace before its
+owner has merged the change that makes it publish a holo. Once the owner's repository is listed itself, the fork's
+entry is dropped on the next run.
+
 ## Opting out
 
 Add this to the app's `prism.toml`, and the registry leaves that project out:

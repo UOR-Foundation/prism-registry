@@ -60,3 +60,12 @@ test('a corrupted mirror is refused by its digest, and the reader answers from t
   assert.equal(read.agreement.answered, 1);
   assert.ok(read.agreement.mirrors.find((m) => m.spec === b.spec).error);
 });
+
+test('a fork is listed for its upstream, and dropped once the upstream is listed itself', async () => {
+  const fork = { fork: REPO, branch: 'main', upstream: 'UOR-Foundation/prism-app-store' };
+  const alone = await runIndexer({ mirrors: [], token, include: [], only: true, forks: [fork], dryRun: true });
+  assert.equal(alone.index.apps.length, 1, JSON.stringify(alone.rejected));
+  assert.equal(alone.index.apps[0].upstream, 'https://github.com/UOR-Foundation/prism-app-store');
+  const both = await runIndexer({ mirrors: [], token, include: ['UOR-Foundation/prism-app-store'], only: true, forks: [fork], dryRun: true });
+  assert.deepEqual(both.index.apps.map((a) => a.repository.toLowerCase()), ['https://github.com/uor-foundation/prism-app-store']);
+});

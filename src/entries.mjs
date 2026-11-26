@@ -18,9 +18,11 @@ const HOLOSPACE = 'https://hologram-technologies.github.io/holospace-shell/space
 export const appPath = (fullName, dir = '') => `apps/${fullName.toLowerCase()}${dir ? `/${dir.toLowerCase()}` : ''}`;
 
 /** One app's entry: a pure function of its verified holo and where it came from. */
-export function entryOf(fullName, verdict, origin, bytes) {
+/** `upstream` names the repository a fork stands in for, until that repository publishes the app itself. */
+export function entryOf(fullName, verdict, origin, bytes, upstream = null) {
   return {
     repository: `https://github.com/${fullName}`,
+    ...(upstream ? { upstream: `https://github.com/${upstream}` } : {}),
     path: appPath(fullName, origin.dir),
     name: verdict.name,
     description: verdict.description,
@@ -66,7 +68,8 @@ export function storeViewOf(index, signals, holoBase) {
       address: app.path.split('/').slice(2).join('-'),
       live,
       repository: app.repository,
-      owner: fullName.split('/')[0],
+      owner: (app.upstream ?? app.repository).replace('https://github.com/', '').split('/')[0],
+      ...(app.upstream ? { upstream: app.upstream } : {}),
       purpose: app.description,
       proposition: null,
       fingerprint: app.fingerprint.slice('blake3:'.length),
