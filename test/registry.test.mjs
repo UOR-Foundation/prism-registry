@@ -69,3 +69,42 @@ test('a fork is listed for its upstream, and dropped once the upstream is listed
   const both = await runIndexer({ mirrors: [], token, include: ['UOR-Foundation/prism-app-store'], only: true, forks: [fork], dryRun: true });
   assert.deepEqual(both.index.apps.map((a) => a.repository.toLowerCase()), ['https://github.com/uor-foundation/prism-app-store']);
 });
+
+test('the site goes on serving the snapshots its kernel keeps: intact ones, eight at most, so a kept pointer never names a missing one', async () => {
+  const { createHash } = await import('node:crypto');
+  const { mkdir, readFile } = await import('node:fs/promises');
+  const { keepSnapshots } = await import('../src/site.mjs');
+  const { ask } = await import('../src/kernel.mjs');
+  const { blake3Of } = await import('../src/util.mjs');
+  const enc = (text) => new TextEncoder().encode(text);
+  const snapshot = (text) => { const view = enc(`view ${text}`), canonical = enc(`index ${text}`); return { view, canonical, sha256: createHash('sha256').update(view).digest('hex'), blake3: blake3Of(canonical) }; };
+  const base = 'https://example.test/registry';
+  const hex = (label) => label.slice(7);
+  const serving = (snapshots, extra = []) => new Map([...snapshots.flatMap((s) => [[`${base}/index/${s.sha256}.json`, s.view], [`${base}/kappa/${hex(s.blake3)}.json`, s.canonical]]), ...extra]);
+  const named = (s) => ({ sha256: s.sha256, blake3: s.blake3 });
+  const one = snapshot('one'), two = snapshot('two'), three = snapshot('three');
+  let live;
+  const get = async (url) => live.get(url) ?? null;
+  const out = await mkdtemp(join(tmpdir(), 'prism-site-'));
+  try {
+    // The decision is the kernel's own, a Prism app built and proved here: asked directly, it answers.
+    assert.deepEqual([await ask('keep 000008 000001 000001'), await ask('keep 000009 000001 000001'), await ask('keep 000001 000000 000001'), await ask('keep 1 1 1')], ['keep', 'drop', 'drop', 'invalid request']);
+    for (const dir of ['index', 'kappa']) await mkdir(join(out, dir), { recursive: true });
+    // A site from before the history (a pointer only): the snapshot it names is kept.
+    live = serving([one], [[`${base}/index/current.json`, enc(JSON.stringify(named(one)))]]);
+    let history = await keepSnapshots({ out, siteBase: base, current: named(two), get });
+    assert.deepEqual(history.map((entry) => entry.sha256), [two.sha256, one.sha256]);
+    assert.deepEqual(new Uint8Array(await readFile(join(out, 'index', `${one.sha256}.json`))), one.view, 'the snapshot before is still served');
+    // The next run: one was altered on the site, so it is dropped; two is carried forward.
+    live = serving([two], [[`${base}/index/history.json`, enc(JSON.stringify(history))], [`${base}/index/${one.sha256}.json`, enc('altered')], [`${base}/kappa/${hex(one.blake3)}.json`, one.canonical]]);
+    history = await keepSnapshots({ out, siteBase: base, current: named(three), get });
+    assert.deepEqual(history.map((entry) => entry.sha256), [three.sha256, two.sha256]);
+    // Ten intact earlier snapshots: eight are kept, the newest ones.
+    const many = Array.from({ length: 10 }, (_, i) => snapshot(`many ${i}`));
+    live = serving(many, [[`${base}/index/history.json`, enc(JSON.stringify(many.map(named)))]]);
+    history = await keepSnapshots({ out, siteBase: base, current: named(three), get });
+    assert.deepEqual(history.map((entry) => entry.sha256), [three.sha256, ...many.slice(0, 8).map((s) => s.sha256)]);
+    // A site that does not answer keeps none.
+    assert.equal((await keepSnapshots({ out, siteBase: base, current: named(three), get: async () => { throw new Error('offline'); } })).length, 1);
+  } finally { await rm(out, { recursive: true, force: true }); }
+});

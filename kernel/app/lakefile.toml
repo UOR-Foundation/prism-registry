@@ -1,0 +1,6 @@
+name = "PrismPrismRegistryKernel"
+version = "0.1.0"
+defaultTargets = ["PrismPrismRegistryKernel"]
+
+[[lean_lib]]
+name = "PrismPrismRegistryKernel"
