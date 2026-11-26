@@ -71,7 +71,8 @@ if (command === 'index') {
     seeds: values['no-seeds'] ? [] : await seeds(),
     include: values.include ?? [],
     exclude: values.exclude ?? [],
-    forks: JSON.parse(await readFile(new URL('../forks.json', import.meta.url), 'utf8')).forks,
+    // --only builds exactly the repositories named, so no fork stands in.
+    forks: values.only ? [] : JSON.parse(await readFile(new URL('../forks.json', import.meta.url), 'utf8')).forks,
     only: values.only ?? false,
     dryRun: values['dry-run'] ?? false,
     builds: Number(values.builds ?? 2),
