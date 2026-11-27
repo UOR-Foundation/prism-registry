@@ -8,6 +8,14 @@ Feature: registry
   file is the bytes its name says (the store view by SHA-256, the canonical
   index by BLAKE3). The answer is keep or drop.
 
+  A request is also `name <own> <verified> <held>`, each field six digits,
+  asked of each app that claims a name `<owner>/<repository>`, in the index's
+  order: 1 where the app is that repository's own (0 where it is a fork of
+  it), 1 where every example of the app gives its recorded answer, and what
+  holds the name so far (0 nothing, 1 a fork, 2 the repository's own). The
+  answer is take or pass; the last app answered take is the one the name
+  resolves to.
+
   @REG-01 @build
   Scenario: An altered snapshot is never kept
     Given the model in app/src/App.lex.tex
@@ -26,5 +34,20 @@ Feature: registry
   Scenario: A malformed request is refused
     Given the model in app/src/App.lex.tex
     When prism-code check has Lean's kernel prove App.accepts_exactly_a_request
-    Then a request that is not keep and three six-digit fields is answered invalid request
+    Then a request that is not keep or name and three six-digit fields is answered invalid request
     And prism-code build replays keep 1 1 1, answered invalid request
+
+  @REG-04 @build
+  Scenario: An unverified app never takes a name
+    Given the model in app/src/App.lex.tex
+    When prism-code check has Lean's kernel prove App.an_unverified_app_never_takes_a_name
+    Then an app with an example that does not give its recorded answer is answered pass
+    And prism-code build replays name 000001 000000 000000, answered pass
+
+  @REG-05 @build
+  Scenario: The repository's own app holds its name against a fork
+    Given the model in app/src/App.lex.tex
+    When prism-code check has Lean's kernel prove App.a_fork_never_takes_a_held_name and App.the_repository_own_app_takes_its_name and App.nothing_takes_a_name_from_the_repository_own_app
+    Then a verified fork is answered take only while nothing holds the name
+    And prism-code build replays name 000001 000001 000001, answered take
+    And prism-code build replays name 000000 000001 000002, answered pass

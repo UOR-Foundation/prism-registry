@@ -108,3 +108,30 @@ test('the site goes on serving the snapshots its kernel keeps: intact ones, eigh
     assert.equal((await keepSnapshots({ out, siteBase: base, current: named(three), get: async () => { throw new Error('offline'); } })).length, 1);
   } finally { await rm(out, { recursive: true, force: true }); }
 });
+
+test('a name resolves to the app its kernel gives it: the repository\'s own over a fork, and never an unverified one', async () => {
+  const { readFile } = await import('node:fs/promises');
+  const { writeNames } = await import('../src/site.mjs');
+  const { ask } = await import('../src/kernel.mjs');
+  // The decision is the kernel's own: asked directly, it answers.
+  assert.deepEqual([await ask('name 000000 000001 000000'), await ask('name 000001 000001 000001'), await ask('name 000000 000001 000002'), await ask('name 000001 000000 000000'), await ask('name 1 1 0')], ['take', 'take', 'pass', 'pass', 'invalid request']);
+  const label = (c) => `blake3:${c.repeat(64)}`;
+  const app = (c, repository, upstream, passed = 2) => ({ address: label(c), sha256: `sha256:${c.repeat(64)}`, bytes: 10, repository: `https://github.com/${repository}`, ...(upstream ? { upstream: `https://github.com/${upstream}` } : {}), examples: { passed, total: 2 } });
+  const index = { apps: [
+    app('a', 'Fork/Serpent', 'Author/Serpent'),          // a fork listed for its upstream
+    app('b', 'Author/Serpent'),                          // the upstream's own: takes the name from the fork
+    app('c', 'Other/Serpent-Fork', 'Author/Serpent'),    // a later fork: passes
+    app('d', 'Solo/Broken', null, 1),                    // an example fails: no name
+    app('e', 'Ghost/Unserved'),                          // not served by this site: no name
+  ] };
+  const out = await mkdtemp(join(tmpdir(), 'prism-names-'));
+  try {
+    const names = await writeNames({ out, index, blake3: label('f'), served: (a) => (a.address === label('e') ? null : `https://example.test/holo/${a.address.slice(7)}.holo`) });
+    assert.deepEqual(names, ['author/serpent', 'fork/serpent', 'other/serpent-fork']);
+    const record = JSON.parse(await readFile(join(out, 'names', 'author', 'serpent.json'), 'utf8'));
+    assert.deepEqual(record, { spec: 'prism/name/1', name: 'author/serpent', address: label('b'), holo: { url: `https://example.test/holo/${'b'.repeat(64)}.holo`, sha256: `sha256:${'b'.repeat(64)}`, bytes: 10 }, repository: 'https://github.com/Author/Serpent', index: label('f') });
+    assert.equal(JSON.parse(await readFile(join(out, 'names', 'fork', 'serpent.json'), 'utf8')).address, label('a'), 'a fork keeps its own name');
+  } finally {
+    await rm(out, { recursive: true, force: true });
+  }
+});
