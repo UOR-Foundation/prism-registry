@@ -22,7 +22,9 @@ The three honesty levels (R2):
 | --- | --- | --- | --- |
 | `REG-01` | `build` | An earlier index snapshot is kept on the site only when both its files are the bytes their names say | `App.an_altered_snapshot_is_never_kept` |
 | `REG-02` | `build` | No more than eight earlier snapshots are kept, and every intact one within that is | `App.no_more_than_the_maximum_are_kept`, `App.an_intact_snapshot_within_the_maximum_is_kept` |
-| `REG-03` | `build` | A request that is not keep and three six-digit fields is refused | `App.accepts_exactly_a_request`, refuses with `invalid request` |
+| `REG-03` | `build` | A request that is not keep or name and three six-digit fields is refused | `App.accepts_exactly_a_request`, refuses with `invalid request` |
+| `REG-04` | `build` | A name resolves only to an app whose every example gives its recorded answer | `App.an_unverified_app_never_takes_a_name` |
+| `REG-05` | `build` | A fork takes a name only while no app holds it, the repository's own app takes it from a fork, and nothing takes it from the repository's own | `App.a_fork_never_takes_a_held_name`, `App.the_repository_own_app_takes_its_name`, `App.nothing_takes_a_name_from_the_repository_own_app` |
 
 ## Cited authorities
 

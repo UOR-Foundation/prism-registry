@@ -50,7 +50,21 @@ theorems = ["App.no_more_than_the_maximum_are_kept", "App.an_intact_snapshot_wit
 id = "REG-03"
 level = "build"
 suite = "registry"
-statement = "A request that is not keep and three six-digit fields is refused"
+statement = "A request that is not keep or name and three six-digit fields is refused"
 theorems = ["App.accepts_exactly_a_request"]
 failure = "invalid request"
 negative = "REG-03"
+
+[[id]]
+id = "REG-04"
+level = "build"
+suite = "registry"
+statement = "A name resolves only to an app whose every example gives its recorded answer"
+theorems = ["App.an_unverified_app_never_takes_a_name"]
+
+[[id]]
+id = "REG-05"
+level = "build"
+suite = "registry"
+statement = "A fork takes a name only while no app holds it, the repository's own app takes it from a fork, and nothing takes it from the repository's own"
+theorems = ["App.a_fork_never_takes_a_held_name", "App.the_repository_own_app_takes_its_name", "App.nothing_takes_a_name_from_the_repository_own_app"]

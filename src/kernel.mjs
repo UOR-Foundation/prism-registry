@@ -7,6 +7,13 @@
 //     whether the site goes on serving an earlier index snapshot: its place among the earlier ones (1 is the
 //     newest), and 1 where the file is the bytes its name says (the store view by SHA-256, the canonical index by
 //     BLAKE3). Proved: an altered snapshot is never kept; no more than eight are; every intact one within that is.
+//
+//   name <own> <verified> <held>     →   take | pass
+//     asked of each app that claims a name <owner>/<repository>, in the index's order: 1 where the app is that
+//     repository's own (0 for a fork of it), 1 where every example gives its recorded answer, and what holds the name
+//     so far (0 nothing, 1 a fork, 2 the repository's own). The last app answered take is the one the name resolves
+//     to. Proved: an unverified app never takes a name; a fork takes one only while nothing holds it; the repository's
+//     own app takes it from a fork; nothing takes it from the repository's own.
 import { spawn } from 'node:child_process';
 import { createRequire } from 'node:module';
 import { dirname, join, resolve } from 'node:path';
@@ -56,4 +63,11 @@ export async function keepsSnapshot({ position, view, index }) {
   const answer = await ask(`keep ${six(position)} ${six(view ? 1 : 0)} ${six(index ? 1 : 0)}`);
   if (answer !== 'keep' && answer !== 'drop') throw new Error(`the registry's kernel answered ${JSON.stringify(answer)} to keep ${position}`);
   return answer === 'keep';
+}
+
+/** Whether an app takes a name: `own` where it is the named repository's own, `verified` where its examples all pass, `held` what holds the name so far (0, 1 or 2). */
+export async function takesName({ own, verified, held }) {
+  const answer = await ask(`name ${six(own ? 1 : 0)} ${six(verified ? 1 : 0)} ${six(held)}`);
+  if (answer !== 'take' && answer !== 'pass') throw new Error(`the registry's kernel answered ${JSON.stringify(answer)} to name ${own} ${verified} ${held}`);
+  return answer === 'take';
 }
