@@ -1,4 +1,4 @@
-// Skills: Q's kept skills that their publisher made public, each one canonical LexLean text named by its BLAKE3.
+// Skills that their publisher made public, each one canonical LexLean text named by its BLAKE3.
 //
 // A publisher is named explicitly (--skills-from owner/name, or PRISM_SKILL_SOURCES); nothing is searched for. Its
 // repository holds skills/index.json, the hologram.skills-index/1 document listing labels, and skills/<hex>.lex.tex,
@@ -20,7 +20,7 @@ export async function rawFetch(repo, branch, path, limit) {
   return bytesWithin(response, limit);
 }
 
-/** Whether bytes are a skill module as Q writes one: its first line, and its schema definition. */
+/** Whether bytes are a hologram.skill/1 module: its first line, its schema definition and its end. */
 export function isSkillText(bytes) {
   const text = decoder.decode(bytes);
   return text.startsWith('\\begin{lexlean}{Skill}\n')

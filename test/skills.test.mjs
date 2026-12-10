@@ -1,4 +1,4 @@
-// Q's published skills, from named publishers only: verified by BLAKE3, indexed as their own canonical document, and
+// Published skills, from named publishers only: verified by BLAKE3, indexed as their own canonical
 // written to a mirror beside the app index. No network: the publisher's files are served from memory.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -11,7 +11,7 @@ import { parseMirror, readArtifact, hasBlake3 } from '../src/mirror.mjs';
 import { runIndexer, skillPath } from '../src/indexer.mjs';
 
 const enc = new TextEncoder();
-// A skill as Q writes one (shell/q-skills.mjs lexleanOf).
+// A hologram.skill/1 module in its canonical form.
 const skill = (word) => enc.encode([
   '\\begin{lexlean}{Skill}', '\\useglossary{lexlean.std.bool@1.2.0}', '\\useglossary{lexlean.std.nat@1.2.0}', '\\title{Text application model}', '\\begin{semanticmodule}',
   'inductive{name: Slot, type_parameters: [], parameters: [], constructors: [{name: text, fields: [String]}, {name: num, fields: [Nat]}, {name: flag, fields: [Bool]}, {name: hole, fields: [Nat]}, {name: numHole, fields: [Nat]}]}',

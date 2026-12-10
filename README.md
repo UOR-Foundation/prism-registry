@@ -59,13 +59,17 @@ rebuilding it.
 
 ## Skills
 
-Q's kept skills that their publisher made public are listed too, from publishers named on the command line only
+Skills that their publisher made public are listed too, from publishers named on the command line only
 (`--skills-from owner/name[@branch]`, or `PRISM_SKILL_SOURCES`); nothing is searched for. A publisher's repository holds
 `skills/index.json` (`hologram.skills-index/1`, a list of BLAKE3 labels) and `skills/<hex>.lex.tex`, one canonical
 LexLean skill module per label. A skill is listed only when its bytes are the label it is listed under and it is a
 `hologram.skill/1` module. The skills index (`prism/skills-index/1`) is a document of its own, canonical JSON, sorted,
 with no clock, written to each mirror as `skills`; each text is stored under `skills/<owner>/<name>` by its BLAKE3. It
 is never part of the app index or its BLAKE3, and a run with no skill sources writes nothing new.
+
+A listed skill is only checked for integrity here: its bytes are its label, and it is a skill module. The registry does
+not judge what a skill does. A device that takes one admits it again with its own rules and runs each of its calls
+through its own checks and grants.
 
 ## Run it
 
