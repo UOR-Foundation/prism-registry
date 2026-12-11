@@ -1,0 +1,12 @@
+# Documentation and architecture register
+
+Decentralized Prism application registry. Preserve BLAKE3 identity, untrusted-mirror verification, isolated builds and deterministic indexes. Existing legacy Template markers may be recognized for historical application discovery, not as current governance requirements.
+
+- [bin](../bin): Registry command entrypoints.
+- [src](../src): Discovery, build, verification and mirror implementation.
+- [test](../test): Existing end-to-end tests.
+- [kernel](../kernel): Pinned build/verification surface.
+- [forks.json](../forks.json): Existing discovery configuration.
+- [.github/workflows/test.yml](../.github/workflows/test.yml): Local-mirror and pinned Kappa qualification.
+- [.github/workflows/index.yml](../.github/workflows/index.yml): Scheduled indexing and mirror publication.
+- [Governance](../GOVERNANCE.md), [maintainer evidence](../MAINTAINERS.md), and [verification](../VERIFICATION.md): authority and qualification boundaries.
