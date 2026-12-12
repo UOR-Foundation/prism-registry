@@ -9,6 +9,8 @@ import { acquire, PRISM_CODE_VERSION } from './acquire.mjs';
 import { verifyHolo } from './verify.mjs';
 import { appPath, entryOf, indexBytes, indexOf, signalsOf } from './entries.mjs';
 import { artifactOf, hasBlake3, hasHolo, holoAt, INDEX_TYPE, publishArtifact, pushHolo, putBlake3, readArtifact, SIGNALS_TYPE } from './mirror.mjs';
+import { skillsFrom, skillsIndexOf, skillsIndexBytes } from './skills.mjs';
+const SKILLS_TYPE = 'application/vnd.uor.prism.skills.v1+json';
 import { pool, say } from './util.mjs';
 
 /** The latest index any mirror holds, checked by its BLAKE3; null when none has one. */
@@ -43,7 +45,7 @@ async function holoFromMirrors(mirrors, entry) {
  * @param {boolean} [config.dryRun]  build and verify, write nothing
  * @param {number} [config.builds]  builds at once
  */
-export async function runIndexer({ mirrors, token = null, owners = [], seeds = [], include = [], exclude = [], forks = [], only = false, dryRun = false, builds = 2 }) {
+export async function runIndexer({ mirrors, token = null, owners = [], seeds = [], include = [], exclude = [], forks = [], only = false, dryRun = false, builds = 2, skillSources = [], fetchSkill = undefined }) {
   const at = new Date().toISOString();
   const previous = await previousIndex(mirrors);
   say(previous ? `previous index ${previous.blake3} from ${previous.from}, ${previous.index.apps.length} apps` : 'no previous index: a first run');
@@ -109,7 +111,12 @@ export async function runIndexer({ mirrors, token = null, owners = [], seeds = [
   const index = indexOf(entries, PRISM_CODE_VERSION);
   const artifact = await artifactOf(indexBytes(index), INDEX_TYPE, 'Prism app index');
   say(`index ${artifact.blake3}: ${index.apps.length} apps, ${rejected.length} rejected, ${fresh.size} built or fetched this run`);
-  if (dryRun) return { index, blake3: artifact.blake3, rejected, mirrors: [] };
+  // Skills, from their named publishers only: a document of their own, never part of the app index.
+  const skills = skillSources.length ? await skillsFrom(skillSources, fetchSkill ? { fetchBytes: fetchSkill } : {}) : null;
+  const skillsIndex = skills ? skillsIndexOf(skills.entries) : null;
+  const skillsArtifact = skills ? await artifactOf(skillsIndexBytes(skillsIndex), SKILLS_TYPE, 'Prism skills index') : null;
+  if (skillsArtifact) say(`skills index ${skillsArtifact.blake3}: ${skillsIndex.skills.length} skills, ${skills.rejected.length} rejected`);
+  if (dryRun) return { index, blake3: artifact.blake3, rejected, mirrors: [], ...(skills ? { skills: { index: skillsIndex, blake3: skillsArtifact.blake3, rejected: skills.rejected } } : {}) };
 
   const report = [];
   for (const mirror of mirrors) {
@@ -131,6 +138,10 @@ export async function runIndexer({ mirrors, token = null, owners = [], seeds = [
         else row.healed++;
       }
       await publishArtifact(mirror, 'index', artifact);
+      if (skillsArtifact) {
+        for (const e of skillsIndex.skills) if (!(await hasBlake3(mirror, skillPath(e.source), e.address))) await putBlake3(mirror, skillPath(e.source), skills.texts.get(e.address), e.address);
+        await publishArtifact(mirror, 'skills', skillsArtifact);
+      }
     } catch (error) {
       row.ok = false;
       row.error = String(error.message).slice(0, 300);
@@ -144,7 +155,9 @@ export async function runIndexer({ mirrors, token = null, owners = [], seeds = [
     try { await publishArtifact(mirror, 'signals', signalsArtifact); } catch (error) { say(`signals on ${mirror.spec} failed: ${error.message}`); }
   }
   if (!report.some((row) => row.ok)) throw new Error('no mirror took the index');
-  return { index, blake3: artifact.blake3, rejected, mirrors: report };
+  return { index, blake3: artifact.blake3, rejected, mirrors: report, ...(skills ? { skills: { index: skillsIndex, blake3: skillsArtifact.blake3, rejected: skills.rejected } } : {}) };
 }
 
 export { appPath };
+/** Where a publisher's skill texts live on a mirror, by their BLAKE3. */
+export const skillPath = (source) => `skills/${source.replace('https://github.com/', '').toLowerCase()}`;
