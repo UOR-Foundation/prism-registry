@@ -1,14 +1,37 @@
 # Prism registry
 
-A decentralized registry of every Prism app, addressed by BLAKE3 and kept in kappa.
+![Prism Registry: content-addressed discovery](docs/assets/readme-banner.webp)
 
-Every app made with `npx prism-code@latest init` is found on GitHub, built from source with a pinned prism-code,
-verified, and has every acceptance example replayed. Then it is written to every mirror: kappa nodes, `ghcr.io`, and
-a static copy on GitHub Pages. Nothing in the app's repository has to change, and no server has to run. A scheduled
-GitHub Action does all of it every 15 minutes.
+Finding a Prism application is useful only if the reader can verify that the downloaded bytes match the application that was indexed. Prism Registry discovers candidate apps, checks their artifacts and acceptance examples, and publishes a content-addressed index across independent mirrors.
 
-No mirror is trusted. Every app is named by the BLAKE3 of its bytes, and the index by the BLAKE3 of its canonical
-JSON. A reader checks both, and mirrors agree exactly when their index hashes are equal.
+Start with the [read-only verification example](#first-read-only-check), then inspect [how apps are listed](#how-an-app-gets-listed) and the [known limits](#not-yet-done). The registry's checks do not establish that every Prism app on GitHub has been found, that an app is safe for every use, or that every mirror is currently reachable.
+
+[![Registry tests](https://github.com/UOR-Foundation/prism-registry/actions/workflows/test.yml/badge.svg)](https://github.com/UOR-Foundation/prism-registry/actions/workflows/test.yml)
+
+## Contents
+
+- [First read-only check](#first-read-only-check)
+- [How an app gets listed](#how-an-app-gets-listed)
+- [BLAKE3 identities](#blake3-all-the-way-down)
+- [Decentralized design](#decentralized-by-construction)
+- [Run it](#run-it)
+- [Automation](#automation)
+- [Prism App Store integration](#the-prism-app-store)
+- [Forks that stand in](#forks-that-stand-in)
+- [Opting out](#opting-out)
+- [Known limits](#not-yet-done)
+- [Architecture](docs/README.md) · [Verification](VERIFICATION.md) · [Governance](GOVERNANCE.md) · [Security](SECURITY.md)
+
+## First read-only check
+
+From a checkout of this repository, with Node.js 22 or later, Git and network access to GitHub and npm:
+
+```sh
+npm ci
+node bin/prism-registry.mjs index --include humuhumu33/Casino --only --no-seeds --dry-run
+```
+
+The command uses the pinned package dependencies and requests one candidate, without writing registry mirrors. Expect a JSON report with an `index` digest, `apps` and `rejected` counts, and `mirrors` results. A successful listing has one admitted app and no rejection; if the external repository has changed or cannot be verified, inspect the rejection rather than treating discovery as proof. This example is source-checked, not a fresh observed execution. The [integration tests](test/registry.test.mjs) exercise local mirrors; they also require network access. The package is private (not a published npm CLI); the package manifest declares MIT OR Apache-2.0, but root licensing remains unresolved in [GOVERNANCE.md](GOVERNANCE.md).
 
 ## How an app gets listed
 
