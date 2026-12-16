@@ -91,6 +91,10 @@ node bin/prism-registry.mjs index --mirror dir://./mirror --dry-run      # disco
 node bin/prism-registry.mjs index --mirror https://kappa.example.org/prism --mirror ghcr.io/<owner>/prism-registry
 node bin/prism-registry.mjs read  --mirror https://kappa.example.org/prism --store
 node bin/prism-registry.mjs site  --mirror ghcr.io/<owner>/prism-registry --out site --base https://<owner>.github.io/prism-registry
+# the same index run in three steps, as the scheduled workflow runs it on three runners:
+node bin/prism-registry.mjs discover --out candidates.json                  # prints the file's SHA-256
+node bin/prism-registry.mjs build    --candidates candidates.json --emit batch   # no token; reads the mirrors, writes none
+node bin/prism-registry.mjs publish  --candidates candidates.json --sha256 <hex> --from batch   # checks the batch, writes every mirror
 npm test                                                                # end to end on two local mirrors
 ```
 
@@ -103,13 +107,16 @@ The rest of the configuration comes from the environment:
 | `GITHUB_TOKEN` | Used for GitHub's API and `ghcr.io`. |
 | `PRISM_DISCOVERY_TOKEN` | A token that lets code search reach owners the registry has never seen. |
 
-No token is ever given to a build.
+No token is ever given to a build. The `build` command refuses to run while any of these variables is set.
 
 ## Automation
 
-- **`.github/workflows/index.yml`** runs every 15 minutes. It always writes `ghcr.io/<owner>/prism-registry`,
-  using `GITHUB_TOKEN`, so there is no secret to create. It also writes every kappa node in the repository variable
-  `KAPPA_MIRRORS`, using the tokens in the secret `KAPPA_MIRROR_TOKENS`. Then it publishes the static mirror to Pages.
+- **`.github/workflows/index.yml`** runs every 15 minutes, as three jobs on three runners. `discover` finds the
+  candidates. `build` builds and verifies every app with no secret and no write permission. `publish`, in the
+  `registry-publish` environment, checks what the build job handed over (`src/batch.mjs`) and runs no build. It
+  always writes `ghcr.io/<owner>/prism-registry`, using `GITHUB_TOKEN`, so there is no secret to create. It also
+  writes every kappa node in the repository variable `KAPPA_MIRRORS`, using the tokens in the secret
+  `KAPPA_MIRROR_TOKENS`. Then it publishes the static mirror to Pages.
 - **`.github/workflows/test.yml`** runs the end-to-end tests. It also builds a kappa node from
   UOR-Foundation/kappa-registry at a pinned commit, indexes an app into it twice, checks that the index BLAKE3 is
   unchanged, and fetches the holo back by its BLAKE3 address.

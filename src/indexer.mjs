@@ -33,17 +33,26 @@ async function holoFromMirrors(mirrors, entry) {
 }
 
 /**
+ * The candidates a run builds: every repository discovery finds, then every fork (forks.json) at its pinned branch.
+ * Needs only the GitHub token, for code search; builds nothing.
+ */
+export async function discoverCandidates({ token = null, owners = [], seeds = [], include = [], exclude = [], forks = [], only = false }) {
+  // A fork (forks.json) is built from its pinned branch, never found by search, and stands in for its upstream.
+  const candidates = await discover({ token, owners, seeds, include, exclude: [...exclude, ...forks.map((f) => f.fork)], only });
+  for (const f of forks) candidates.push({ fullName: f.fork, defaultBranch: f.branch, head: await headOf(f.fork, f.branch), stars: 0, pages: null, pagesAll: [], found: ['fork'], upstream: f.upstream });
+  return candidates;
+}
+
+/**
+ * Build or fetch every candidate and verify it: a batch of entries, with the holo bytes built or fetched this run.
+ * It holds no secret and writes nothing to a mirror; it only reads the previous index, so an unchanged app keeps its
+ * entry with no rebuild. Run it where the app builds cannot reach a publishing token.
  * @param {object} config
- * @param {object[]} config.mirrors  parsed mirrors (`parseMirror`), written in order; the first that answers is read
- * @param {string|null} config.token  a GitHub token, for code search and rate limits; never given to a build
- * @param {string[]} [config.owners]  owners whose Pages sites are scanned
- * @param {object[]} [config.seeds]  { repository, live } entries to carry over (the previous registry's index)
- * @param {string[]} [config.include]  repositories always considered
- * @param {string[]} [config.exclude]  repositories never listed
- * @param {boolean} [config.dryRun]  build and verify, write nothing
+ * @param {object[]} config.mirrors  parsed mirrors, read only: the first that serves an index is the previous one
+ * @param {object[]} config.candidates  from `discoverCandidates`
  * @param {number} [config.builds]  builds at once
  */
-export async function runIndexer({ mirrors, token = null, owners = [], seeds = [], include = [], exclude = [], forks = [], only = false, dryRun = false, builds = 2 }) {
+export async function buildBatch({ mirrors, candidates, builds = 2 }) {
   const at = new Date().toISOString();
   const previous = await previousIndex(mirrors);
   say(previous ? `previous index ${previous.blake3} from ${previous.from}, ${previous.index.apps.length} apps` : 'no previous index: a first run');
@@ -53,15 +62,10 @@ export async function runIndexer({ mirrors, token = null, owners = [], seeds = [
     before.set(key, [...(before.get(key) ?? []), app]);
   }
 
-  // A fork (forks.json) is built from its pinned branch, never found by search, and stands in for its upstream.
-  const candidates = await discover({ token, owners, seeds, include, exclude: [...exclude, ...forks.map((f) => f.fork)], only });
-  for (const f of forks) candidates.push({ fullName: f.fork, defaultBranch: f.branch, head: await headOf(f.fork, f.branch), stars: 0, pages: null, pagesAll: [], found: ['fork'], upstream: f.upstream });
   const entries = [];
-  const fresh = new Map(); // repository -> holo bytes built or fetched in this run
+  const fresh = new Map(); // entry path -> holo bytes built or fetched in this run
   const rejected = [];
-  const stars = {};
   await pool(candidates, builds, async (candidate) => {
-    stars[candidate.fullName.toLowerCase()] = candidate.stars;
     // Built from this very commit with this very prism-code: the earlier entries stand, with no rebuild.
     const kept = before.get(`https://github.com/${candidate.fullName}`.toLowerCase()) ?? [];
     if (kept.length && kept.every((app) => app.origin.kind === 'source' && app.origin.commit === candidate.head && app.origin.prismCode === PRISM_CODE_VERSION)) {
@@ -106,7 +110,21 @@ export async function runIndexer({ mirrors, token = null, owners = [], seeds = [
     fresh.delete(e.path);
     entries.splice(i, 1);
   }
-  const index = indexOf(entries, PRISM_CODE_VERSION);
+  return { at, prismCode: PRISM_CODE_VERSION, previous: previous?.blake3 ?? null, candidates: candidates.length, rejected, entries, fresh };
+}
+
+/**
+ * Write a batch's index to every mirror: each app's holo (from the batch, else healed from another mirror), then the
+ * index and the signals. A batch from another process is checked first (`checkBatch` in batch.mjs).
+ * @param {object} config
+ * @param {object[]} config.mirrors  parsed mirrors, written in order
+ * @param {object} config.batch  from `buildBatch`, or a checked batch read back with `readBatch`
+ * @param {object} [config.stars]  repository (lower case owner/name) -> stars, for the signals
+ * @param {boolean} [config.dryRun]  make the index, write nothing
+ */
+export async function publishBatch({ mirrors, batch, stars = {}, dryRun = false }) {
+  const { entries, fresh, rejected } = batch;
+  const index = indexOf(entries, batch.prismCode);
   const artifact = await artifactOf(indexBytes(index), INDEX_TYPE, 'Prism app index');
   say(`index ${artifact.blake3}: ${index.apps.length} apps, ${rejected.length} rejected, ${fresh.size} built or fetched this run`);
   if (dryRun) return { index, blake3: artifact.blake3, rejected, mirrors: [] };
@@ -138,13 +156,35 @@ export async function runIndexer({ mirrors, token = null, owners = [], seeds = [
     report.push(row);
     say(`mirror ${mirror.spec}: ${row.ok ? `ok, ${row.pushed} pushed, ${row.healed} healed` : `failed: ${row.error}`}`);
   }
-  const signals = signalsOf({ index: artifact.blake3, at, prismCode: PRISM_CODE_VERSION, candidates: candidates.length, stars, rejected: rejected.sort((a, b) => a.repository.localeCompare(b.repository)), mirrors: report });
+  const signals = signalsOf({ index: artifact.blake3, at: batch.at, prismCode: batch.prismCode, candidates: batch.candidates, stars, rejected: [...rejected].sort((a, b) => a.repository.localeCompare(b.repository)), mirrors: report });
   const signalsArtifact = await artifactOf(new TextEncoder().encode(JSON.stringify(signals)), SIGNALS_TYPE, 'Prism registry signals');
   for (const mirror of mirrors.filter((m, i) => report[i].ok)) {
     try { await publishArtifact(mirror, 'signals', signalsArtifact); } catch (error) { say(`signals on ${mirror.spec} failed: ${error.message}`); }
   }
   if (!report.some((row) => row.ok)) throw new Error('no mirror took the index');
   return { index, blake3: artifact.blake3, rejected, mirrors: report };
+}
+
+/** Repository (lower case owner/name) -> stars, from the candidates. */
+export const starsOf = (candidates) => Object.fromEntries(candidates.map((c) => [c.fullName.toLowerCase(), c.stars]));
+
+/**
+ * One indexer run in one process: discover, build or fetch, verify, publish. Convenient for a trusted machine and the
+ * tests; the scheduled workflow runs the three steps in separate jobs so no app build shares a runner with a token.
+ * @param {object} config
+ * @param {object[]} config.mirrors  parsed mirrors (`parseMirror`), written in order; the first that answers is read
+ * @param {string|null} config.token  a GitHub token, for code search and rate limits; never given to a build
+ * @param {string[]} [config.owners]  owners whose Pages sites are scanned
+ * @param {object[]} [config.seeds]  { repository, live } entries to carry over (the previous registry's index)
+ * @param {string[]} [config.include]  repositories always considered
+ * @param {string[]} [config.exclude]  repositories never listed
+ * @param {boolean} [config.dryRun]  build and verify, write nothing
+ * @param {number} [config.builds]  builds at once
+ */
+export async function runIndexer({ mirrors, token = null, owners = [], seeds = [], include = [], exclude = [], forks = [], only = false, dryRun = false, builds = 2 }) {
+  const candidates = await discoverCandidates({ token, owners, seeds, include, exclude, forks, only });
+  const batch = await buildBatch({ mirrors, candidates, builds });
+  return publishBatch({ mirrors, batch, stars: starsOf(candidates), dryRun });
 }
 
 export { appPath };

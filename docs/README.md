@@ -8,5 +8,6 @@ Decentralized Prism application registry. Preserve BLAKE3 identity, untrusted-mi
 - [kernel](../kernel): Pinned build/verification surface.
 - [forks.json](../forks.json): Existing discovery configuration.
 - [.github/workflows/test.yml](../.github/workflows/test.yml): Local-mirror and pinned Kappa qualification.
-- [.github/workflows/index.yml](../.github/workflows/index.yml): Scheduled indexing and mirror publication.
+- [.github/workflows/index.yml](../.github/workflows/index.yml): Scheduled indexing and mirror publication, as separate discover, build and publish jobs.
+- [src/batch.mjs](../src/batch.mjs): The checks the publish job makes on what the build job hands over.
 - [Governance](../GOVERNANCE.md), [maintainer evidence](../MAINTAINERS.md), and [verification](../VERIFICATION.md): authority and qualification boundaries.
