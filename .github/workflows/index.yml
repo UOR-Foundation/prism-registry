@@ -2,11 +2,18 @@
 # each from source with the pinned prism-code (or fetches what its Pages site serves), verifies it and replays every
 # example, then writes every mirror and publishes the static mirror on GitHub Pages.
 #
+# The run is three jobs on three runners, so no app build ever shares a runner with a token that can write:
+#   discover  finds the candidates, with PRISM_DISCOVERY_TOKEN (public read) and a read-only GITHUB_TOKEN
+#   build     builds and verifies every candidate with no secret and a read-only token it never sees
+#   publish   checks the build's batch (src/batch.mjs), then writes every mirror and the static site; runs no build
+# The candidates go from discover to publish with a SHA-256 the build job cannot change.
+#
 # Mirrors: ghcr.io/<owner>/prism-registry always (GITHUB_TOKEN, no secret to create), plus every kappa node named in
 # the repository variable KAPPA_MIRRORS (comma separated, e.g. https://kappa.example.org/prism), with their static
-# bearer tokens in the secret KAPPA_MIRROR_TOKENS ({"kappa.example.org":"<token>"}). PRISM_DISCOVERY_TOKEN, a
-# fine-grained token with no permissions beyond public read, lets GitHub code search find every app made with
-# `npx prism-code@latest init`; without it, discovery uses topics, Pages sites and the previous registry only.
+# bearer tokens in the secret KAPPA_MIRROR_TOKENS ({"kappa.example.org":"<token>"}), kept in the registry-publish
+# environment. PRISM_DISCOVERY_TOKEN, a fine-grained token with no permissions beyond public read, lets GitHub code
+# search find every app made with `npx prism-code@latest init`; without it, discovery uses topics, Pages sites and
+# the previous registry only.
 name: index
 
 on:
@@ -18,24 +25,101 @@ on:
 
 permissions:
   contents: read
-  packages: write
-  pages: write
-  id-token: write
 
 concurrency:
   group: index
   cancel-in-progress: false
 
 jobs:
-  index:
+  discover:
     runs-on: ubuntu-24.04
-    timeout-minutes: 90
+    timeout-minutes: 20
+    permissions:
+      contents: read
+    outputs:
+      sha256: ${{ steps.discover.outputs.sha256 }}
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
         with:
           node-version: 22
       - run: npm ci --no-audit --no-fund
+      - name: Find every Prism app
+        id: discover
+        env:
+          PRISM_DISCOVERY_TOKEN: ${{ secrets.PRISM_DISCOVERY_TOKEN }}
+          GITHUB_TOKEN: ${{ github.token }}
+        run: |
+          node bin/prism-registry.mjs discover --out candidates.json
+          echo "sha256=$(sha256sum candidates.json | cut -d' ' -f1)" >> "$GITHUB_OUTPUT"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: candidates
+          path: candidates.json
+          retention-days: 1
+
+  # Every app build runs here: no secret, a read-only token that no step is given, and no credential left in git.
+  build:
+    needs: discover
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: 22
+      - run: npm ci --no-audit --no-fund
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          name: candidates
+      - name: Name the mirrors to read
+        id: mirrors
+        run: |
+          owner=$(printf '%s' "${{ github.repository_owner }}" | tr '[:upper:]' '[:lower:]')
+          mirrors="ghcr.io/$owner/prism-registry"
+          if [ -n "${{ vars.KAPPA_MIRRORS }}" ]; then mirrors="$mirrors,${{ vars.KAPPA_MIRRORS }}"; fi
+          echo "list=$mirrors" >> "$GITHUB_OUTPUT"
+      - name: Build and verify every Prism app
+        env:
+          PRISM_MIRRORS: ${{ steps.mirrors.outputs.list }}
+        run: node bin/prism-registry.mjs build --candidates candidates.json --emit batch --out build-report.json
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: batch
+          path: batch
+          retention-days: 1
+
+  # Writes every mirror. No app is built here: the batch is checked against the candidates (by their SHA-256), the
+  # previous index and each holo's own verdict before anything is written.
+  publish:
+    needs: [discover, build]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    environment: registry-publish
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: 22
+      - run: npm ci --no-audit --no-fund
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          name: candidates
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          name: batch
+          path: batch
 
       - name: Name the mirrors
         id: mirrors
@@ -46,13 +130,13 @@ jobs:
           echo "list=$mirrors" >> "$GITHUB_OUTPUT"
           echo "base=https://$owner.github.io/${{ github.event.repository.name }}" >> "$GITHUB_OUTPUT"
 
-      - name: Index every Prism app
+      - name: Check the batch and write every mirror
         env:
           PRISM_MIRRORS: ${{ steps.mirrors.outputs.list }}
           PRISM_MIRROR_TOKENS: ${{ secrets.KAPPA_MIRROR_TOKENS }}
-          PRISM_DISCOVERY_TOKEN: ${{ secrets.PRISM_DISCOVERY_TOKEN }}
           GITHUB_TOKEN: ${{ github.token }}
-        run: node bin/prism-registry.mjs index --out index-report.json
+          CANDIDATES_SHA256: ${{ needs.discover.outputs.sha256 }}
+        run: node bin/prism-registry.mjs publish --candidates candidates.json --sha256 "$CANDIDATES_SHA256" --from batch --out index-report.json
 
       - name: Write the static mirror
         env:
@@ -77,9 +161,12 @@ jobs:
   # Deploying in its own job, after the upload has finished, as GitHub's Pages actions expect: deploying in the
   # uploading job can look for the artifact before it is listed.
   deploy:
-    needs: index
+    needs: publish
     runs-on: ubuntu-24.04
     timeout-minutes: 15
+    permissions:
+      pages: write
+      id-token: write
     environment:
       name: github-pages
       url: ${{ steps.deploy.outputs.page_url }}
