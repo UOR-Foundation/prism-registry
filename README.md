@@ -21,6 +21,7 @@ Start with the [read-only verification example](#first-read-only-check), then in
 - [Opting out](#opting-out)
 - [Known limits](#not-yet-done)
 - [Architecture](docs/README.md) · [Verification](VERIFICATION.md) · [Governance](GOVERNANCE.md) · [Security](SECURITY.md)
+- [Repositories folded in](#repositories-folded-in)
 
 ## First read-only check
 
@@ -161,3 +162,12 @@ index = false
   listed only if its Pages site serves its holo.
 - **Kept rejections.** When an unchanged repository is skipped, its earlier rejections are not carried into the new
   signals.
+
+## Repositories folded in
+
+These repositories now live in folders here, with their history, as part of the organization consolidation in
+[UOR-Foundation/RHA-temp#3](https://github.com/UOR-Foundation/RHA-temp/issues/3).
+
+| Folder | Came from | Source commit | Notes |
+| --- | --- | --- | --- |
+| [`holo-search/`](holo-search/) | [UOR-Foundation/holo-search](https://github.com/UOR-Foundation/holo-search) | `271fa77cfd03` | The holo-search Prism app (search over registry listings). Same MIT OR Apache-2.0 licence as this repository. Its PrismPM build, deploy and Pages workflows under `holo-search/.github/` don't run from a subfolder yet; see the fold pull request. |
