@@ -20,6 +20,7 @@ Start with the [read-only verification example](#first-read-only-check), then in
 - [Forks that stand in](#forks-that-stand-in)
 - [Opting out](#opting-out)
 - [Known limits](#not-yet-done)
+- [Repositories folded in](#repositories-folded-in)
 - [Architecture](docs/README.md) · [Verification](VERIFICATION.md) · [Governance](GOVERNANCE.md) · [Security](SECURITY.md)
 
 ## First read-only check
@@ -161,3 +162,12 @@ index = false
   listed only if its Pages site serves its holo.
 - **Kept rejections.** When an unchanged repository is skipped, its earlier rejections are not carried into the new
   signals.
+
+## Repositories folded in
+
+These repositories now live in folders here, with their history, as part of the organization consolidation in
+[UOR-Foundation/RHA-temp#3](https://github.com/UOR-Foundation/RHA-temp/issues/3).
+
+| Folder | Came from | Source commit | Notes |
+| --- | --- | --- | --- |
+| [`kappa-distribution/`](kappa-distribution/) | [UOR-Foundation/kappa-distribution](https://github.com/UOR-Foundation/kappa-distribution) | `4cb244dde08d` | A distribution scaffold with no code yet. It keeps its own MIT licence file. Its workflow under `kappa-distribution/.github/` doesn't run from a subfolder. |
