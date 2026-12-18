@@ -154,7 +154,12 @@ async function body(req) {
 async function forward(req, res) {
   const headers = { ...req.headers, host: REGISTRY.host };
   for (const name of ["connection", "authorization", "cookie"]) delete headers[name];
-  const upstream = await fetch(new URL(req.url, REGISTRY), { method: req.method, headers, redirect: "manual" });
+  // Only the path and query go upstream. A request target such as "//other.host/v2/..." would otherwise make
+  // new URL() take its host, and the gateway would fetch another server for the client.
+  const requested = new URL(req.url, "http://gateway.invalid");
+  const target = new URL(`${requested.pathname}${requested.search}`, REGISTRY);
+  if (target.origin !== REGISTRY.origin) return refuse(res, 400, "BAD_REQUEST", "the request target must be a path");
+  const upstream = await fetch(target, { method: req.method, headers, redirect: "manual" });
   const out = Object.fromEntries(upstream.headers.entries());
   delete out["transfer-encoding"];
   out["access-control-allow-origin"] = "*";
