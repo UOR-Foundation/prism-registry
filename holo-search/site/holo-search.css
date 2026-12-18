@@ -1,0 +1,429 @@
+/* Holo Search's page body, under the canonical <prism-frame>.
+ * The top bar is the frame's own, loaded live and styled in its shadow root.
+ * The page's base type, colours and controls are the template's
+ * (site/prism-page.css and the brand, pinned by frame.lock and brand.lock,
+ * loaded before this file). This file lays out what Holo Search adds: a
+ * search home in the manner of a search engine's front page, the app it
+ * opens, the proof sheet, and the apps' own screens. Its colours are brand
+ * variables, but for the search bar's spectrum, which is the frame's.
+ *
+ * One proportion throughout, phi = 1.618:
+ *   space   Fibonacci       5 8 13 21 34 55 89 144 px
+ *   type    x phi from 16   16 26 42 68 px (14, the brand's floor, for small print)
+ *   lines   phi for text, 1 for the wordmark, 2/phi = 1.236 for headings
+ *   bar     610 wide, 610 / phi^5 = 55 tall, radius half its height
+ *   page    the search block sits on the golden section: the space above it
+ *           and the space below it stand 1 : phi */
+
+:root {
+  --phi: 1.618;
+  --g-1: 0.3125rem;
+  --g-2: 0.5rem;
+  --g-3: 0.8125rem;
+  --g-4: 1.3125rem;
+  --g-5: 2.125rem;
+  --g-6: 3.4375rem;
+  --g-7: 5.5625rem;
+  --g-8: 9rem;
+  --gt-s: 0.875rem;
+  --gt-b: 1rem;
+  --gt-m: 1.625rem;
+  --gt-l: 2.625rem;
+  --gt-xl: 4.25rem;
+  --bar-w: 38.125rem;
+  --bar-h: 3.4375rem;
+  --col: min(100% - 2 * var(--g-4), var(--bar-w));
+  --bar-ground: var(--card);
+}
+.dark { --bar-ground: var(--muted); }
+
+/* The runtime's controls the frame stands in for: kept, never shown. */
+#engine { display: none; }
+
+.sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+
+/* The window: the frame on top, the page, the footer on the floor. */
+body { display: flex; flex-direction: column; min-height: 100dvh; line-height: var(--phi); }
+main {
+  flex: 1 0 auto;
+  width: 100%;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: minmax(var(--g-5), 1fr) auto minmax(var(--g-8), 1.618fr);
+  justify-items: center;
+}
+
+/* Home: the wordmark and the bar in row 2; what the model answered hangs in
+ * row 3, so typing never moves the bar. */
+.hero { grid-row: 2; width: var(--col); display: grid; grid-template-columns: minmax(0, 1fr); justify-items: center; }
+.below { grid-row: 3; align-self: start; width: var(--col); padding: var(--g-3) var(--g-4) var(--g-5); }
+
+.wordmark {
+  margin: 0 0 var(--g-5);
+  font-family: var(--font-display);
+  font-weight: 600;
+  font-size: clamp(var(--gt-l), 13vw, var(--gt-xl));
+  line-height: 1;
+  letter-spacing: var(--tracking-display);
+  color: var(--foreground);
+  user-select: none;
+}
+
+/* The bar. One surface holds the bar and, when they open, the suggestions
+ * under it; it floats over the page, so opening them never moves the layout.
+ * Its outline is the frame's address-bar spectrum, always on. */
+.search { position: relative; width: 100%; height: var(--bar-h); }
+.surface {
+  position: absolute;
+  z-index: 2;
+  top: 0;
+  left: 0;
+  right: 0;
+  border-radius: calc(var(--bar-h) / 2);
+  background: var(--bar-ground);
+  color: var(--foreground);
+  transition: box-shadow var(--duration) var(--ease);
+}
+.search:has(#suggest:not([hidden])) .surface { border-radius: calc(var(--bar-h) / 2) calc(var(--bar-h) / 2) var(--g-4) var(--g-4); }
+html:not(.dark) .surface:is(:hover, :focus-within) { box-shadow: 0 1px var(--g-2) var(--shadow); }
+
+/* The spectrum: the stops, angle, 200% sweep and 24 s drift of the frame's
+ * address bar (prism-frame, UOR-Foundation/template@f4bdc301), drawn as a
+ * 1 px ring by masking the gradient to the padding. The frame shows it only
+ * while its bar is focused; here it is the bar's edge at all times. */
+.surface {
+  --spectrum-red: #fb5661;
+  --spectrum-orange: #fa792e;
+  --spectrum-amber: #f9cf24;
+  --spectrum-yellow: #f6e41e;
+  --spectrum-green: #25d05e;
+  --spectrum-cyan: #20d0f3;
+  --spectrum-blue: #4f81f8;
+  --spectrum-violet: #ae6ff6;
+  --spectrum-pink: #f368c5;
+  --spectrum: linear-gradient(100deg,
+    var(--spectrum-red) 0%, var(--spectrum-orange) 7%, var(--spectrum-amber) 14%, var(--spectrum-yellow) 19%,
+    var(--spectrum-green) 25%, var(--spectrum-cyan) 31%, var(--spectrum-blue) 38%, var(--spectrum-violet) 45%,
+    var(--spectrum-pink) 48%, var(--spectrum-red) 50%, var(--spectrum-orange) 57%, var(--spectrum-amber) 64%,
+    var(--spectrum-yellow) 69%, var(--spectrum-green) 75%, var(--spectrum-cyan) 81%, var(--spectrum-blue) 88%,
+    var(--spectrum-violet) 95%, var(--spectrum-pink) 98%, var(--spectrum-red) 100%);
+}
+.surface::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  padding: 1px;
+  border-radius: inherit;
+  background-image: var(--spectrum);
+  background-size: 200% 100%;
+  opacity: 0.618;
+  pointer-events: none;
+  animation: spectrum-drift 24s linear infinite;
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor;
+  mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0);
+  transition: opacity 300ms cubic-bezier(0.4, 0, 0.2, 1);
+}
+.surface:is(:hover, :focus-within)::before { opacity: 0.854; }@keyframes spectrum-drift { to { background-position: 200% 0; } }
+@media (prefers-reduced-motion: reduce) { .surface::before { animation: none; } }
+
+.bar {
+  display: flex;
+  align-items: center;
+  gap: var(--g-3);
+  width: 100%;
+  height: var(--bar-h);
+  padding: 0 var(--g-2) 0 var(--g-4);
+  cursor: text;
+}
+.bar .lens { flex: none; width: var(--g-4); height: var(--g-4); color: var(--muted-foreground); }
+.bar input[type="text"] {
+  flex: 1 1 auto;
+  min-width: 0;
+  height: 100%;
+  min-height: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: none;
+  color: var(--foreground);
+  caret-color: var(--foreground);
+  font-family: var(--font-sans);
+  font-size: var(--gt-b);
+  letter-spacing: 0.005em;
+  outline: none;
+}
+.bar input[type="text"]::placeholder { color: var(--muted-foreground); }
+.bar input:disabled { cursor: progress; }
+
+/* The action: an icon in the bar's right end, as a search box's mic and lens
+ * are. A 34 circle, the icon 21 in it; the circle shows only on hover. */
+.bar .go {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: var(--g-5);
+  height: var(--g-5);
+  min-height: 0;
+  margin-right: var(--g-1);
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  color: var(--muted-foreground);
+}
+.bar .go:hover, .bar .go:focus-visible { background: var(--accent); color: var(--foreground); }
+.bar .go svg { width: var(--g-4); height: var(--g-4); }
+.bar .go[hidden] { display: none; }
+
+/* Suggestions: inside the same surface, under a hairline. */
+.suggest {
+  margin: 0;
+  padding: 0 0 var(--g-3);
+  list-style: none;
+  border-radius: 0 0 var(--g-4) var(--g-4);
+  overflow: hidden;
+}
+.suggest::before { content: ""; display: block; height: var(--border-width); margin: 0 var(--g-4) var(--g-2); background: var(--border); }
+.suggest[hidden] { display: none; }
+.suggest li {
+  display: grid;
+  grid-template-columns: var(--g-4) minmax(0, 1fr) auto;
+  align-items: center;
+  gap: var(--g-3);
+  min-height: var(--g-5);
+  padding: 0 var(--g-4);
+  cursor: pointer;
+  font-size: var(--gt-b);
+}
+.suggest li svg { width: var(--g-3); height: var(--g-3); color: var(--muted-foreground); }
+.suggest li > :last-child { font-family: var(--font-mono); font-size: var(--gt-s); color: var(--muted-foreground); white-space: nowrap; }
+.suggest li[aria-selected="true"], .suggest li:hover { background: var(--accent); }
+.suggest .none { grid-template-columns: minmax(0, 1fr); color: var(--muted-foreground); cursor: default; padding-block: var(--g-2); }
+.suggest .none:hover { background: none; }
+
+/* The home shows the wordmark and the bar, and under the bar only what the
+ * model answers. The hint, the try button and the footer stay in the page
+ * (the runtime and the frame write to them) but are drawn only with an app
+ * open or refused. */
+.hint, .actions { display: none !important; }
+body:not([data-phase="open"]):not([data-phase="refused"]) .foot { display: none; }
+
+/* Under the bar: the model's answer. */
+.answer { margin: 0; }
+.answer p { margin: 0; }
+.answer .q { display: flex; justify-content: space-between; gap: var(--g-3); font-family: var(--font-mono); font-size: var(--gt-s); color: var(--muted-foreground); }
+.answer .q span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.answer .q:has(#echo:empty):has(#cost:empty) { display: none; }
+.answer .a { font-size: var(--gt-b); overflow-wrap: anywhere; }
+.answer .a:empty { display: none; }
+.answer .a.bad { color: var(--destructive); }
+.hint { margin: 0; font-size: var(--gt-s); color: var(--muted-foreground); text-align: center; text-wrap: balance; }
+.hint code { font-size: inherit; }
+.below:has(#result:not(:empty)) .hint, .below:has(#echo:not(:empty)) .hint { display: none; }
+.actions { display: flex; justify-content: center; margin: var(--g-4) 0 0; }
+.pill {
+  min-height: var(--g-5);
+  padding: 0 var(--g-4);
+  border-radius: calc(var(--g-5) / 2);
+  border: var(--border-width) solid var(--border);
+  background: var(--bar-ground);
+  color: var(--foreground);
+  font-family: var(--font-sans);
+  font-size: var(--gt-s);
+  font-weight: 500;
+}
+.pill:hover { background: var(--accent); border-color: var(--input); }
+.pill[hidden] { display: none; }
+
+/* An app opening or refused: the home stays, and what the gate is doing
+ * shows under the answer. Open: the bar gives way to the app, and the
+ * frame's address bar searches from there. */
+.intro { display: none; width: var(--col); margin: 0; }
+.intro h1 { margin: 0 0 var(--g-2); font-size: var(--gt-l); line-height: 1.236; letter-spacing: -0.035em; }
+.intro .lede { margin: 0; max-width: none; font-size: var(--gt-b); color: var(--muted-foreground); text-wrap: pretty; }
+body:is([data-phase="opening"], [data-phase="refused"]) main { grid-template-rows: minmax(var(--g-5), 1fr) auto auto minmax(var(--g-8), 1.618fr); }
+body:is([data-phase="opening"], [data-phase="refused"]) .below { padding-bottom: var(--g-3); }
+body:is([data-phase="opening"], [data-phase="refused"]) .below :is(.hint, .actions) { display: none; }
+body:is([data-phase="opening"], [data-phase="refused"]) .intro { display: block; grid-row: 4; align-self: start; padding: 0 var(--g-4); }
+body:is([data-phase="opening"], [data-phase="refused"]) .intro h1 { display: none; }
+
+body[data-phase="open"] main { display: block; padding: var(--g-6) 0 var(--g-7); }
+body[data-phase="open"] :is(.hero, .below) { display: none; }
+body[data-phase="open"] .intro { display: block; margin: 0 auto var(--g-5); }
+#app-page { width: var(--col); margin: 0 auto; padding: var(--g-5); border-radius: var(--g-4); }
+#app-page[hidden] { display: none; }
+#app-page .status-line { margin: var(--g-4) 0 0; font-size: var(--gt-s); color: var(--muted-foreground); overflow-wrap: anywhere; }
+@media (max-width: 599px) { #app-page { padding: var(--g-4); } }
+
+/* The footer: two rows on the frame's ground, 13 + 21 + 13 tall each, about
+ * the height of the frame's bar, so the window is framed alike above and below. */
+.foot {
+  display: block;
+  padding: 0 0 var(--safe-bottom);
+  background: var(--sidebar);
+  color: var(--muted-foreground);
+  border-top: var(--border-width) solid var(--sidebar-border);
+  font-size: var(--gt-s);
+  line-height: var(--g-4);
+}
+.foot-row { display: flex; flex-wrap: wrap; align-items: center; gap: var(--g-2) var(--g-4); padding: var(--g-3) var(--g-5); }
+.foot-row + .foot-row { border-top: var(--border-width) solid var(--sidebar-border); }
+.foot .identity .chip { min-height: var(--g-4); padding: 0 var(--g-2); font-size: var(--gt-s); line-height: 1; }
+.foot .identity .status-line { min-width: 0; margin: 0; font-size: var(--gt-s); overflow-wrap: anywhere; }
+.foot .identity .status-line[hidden] { display: none; }
+.foot .addr { display: flex; gap: var(--g-2); min-width: 0; margin-inline-start: auto; }
+.foot .addr code { min-width: 0; max-width: 21em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--muted-foreground); }
+.foot .links { justify-content: space-between; }
+.foot nav { display: flex; flex-wrap: wrap; align-items: center; gap: var(--g-2) var(--g-4); min-width: 0; }
+.foot a, .foot .link { color: var(--muted-foreground); text-decoration: none; }
+.foot a:hover, .foot .link:hover { color: var(--foreground); text-decoration: underline; text-underline-offset: 0.2em; }
+.foot .link { min-height: 0; padding: 0; border: 0; background: none; font: inherit; }
+.foot [hidden] { display: none; }
+.foot nav code { display: inline-block; max-width: 16ch; overflow: hidden; vertical-align: bottom; text-overflow: ellipsis; white-space: nowrap; color: inherit; font-size: var(--gt-s); }
+@media (max-width: 839px) {
+  .foot-row, .foot .links, .foot nav { justify-content: center; }
+  .foot-row { padding-inline: var(--g-4); }
+  .foot .addr { margin-inline-start: 0; }
+}
+
+/* Compact height: the bar keeps its place, the wordmark gives way first. */
+@media (max-height: 560px) {
+  .wordmark { font-size: var(--gt-m); margin-bottom: var(--g-4); }
+}
+@media (pointer: coarse) {
+  .bar .go { min-height: 0; }
+  .pill { min-height: var(--touch); border-radius: calc(var(--touch) / 2); }
+  .foot .link { min-height: 0; }
+}
+
+/* The app, drawn from the Screen its model declares. The runtime writes the
+ * app's declared theme onto #app-page; inside the frame the brand sets the
+ * look, so the canvas maps the runtime's variables back to the brand's and
+ * the Screen keeps only its structure. */
+#canvas {
+  --bg: var(--card);
+  --sheet: var(--background);
+  --fg: var(--foreground);
+  --muted: var(--muted-foreground);
+  --faint: var(--muted-foreground-subtle);
+  --line: var(--input);
+  --accent: var(--ring);
+  --ok: var(--success);
+  --bad: var(--destructive);
+  --t-xs: var(--text-14);
+  --t-s: var(--text-16);
+  --t-m: var(--text-20);
+  --t-l: var(--text-30);
+  --s-1: var(--space-1);
+  --s-2: var(--space-2);
+  --s-3: var(--space-3);
+  --s-4: var(--space-4);
+  --s-5: var(--space-6);
+  --s-6: var(--space-8);
+  --s-7: var(--space-12);
+  --control: 2.25rem;
+  --bar-h: var(--control);
+  min-width: 0;
+}
+.appcard { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-3); align-content: start; }
+.appcard .stack { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-3); }
+.appcard .row { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); align-items: end; gap: var(--space-3); }
+.appcard .field { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-1); }
+.appcard h1, .appcard h2 { margin: 0; font-family: var(--font-display); font-weight: 600; font-size: var(--text-20); letter-spacing: var(--tracking-display); line-height: 1.2; }
+.appcard p { margin: 0; }
+.appcard label, .appcard .legend { font-size: var(--text-14); font-weight: 500; color: var(--muted-foreground); }
+.appcard input, .appcard select, .appcard textarea {
+  width: 100%;
+  min-width: 0;
+  min-height: var(--control);
+  padding: 0 var(--space-3);
+  border-radius: var(--radius-control);
+  border: var(--border-width) solid var(--input);
+  background: var(--background);
+  color: var(--foreground);
+  font-family: var(--font-mono);
+  font-size: var(--text-16);
+}
+.appcard textarea { padding: var(--space-2) var(--space-3); }
+.appcard input::placeholder { color: var(--muted-foreground); }
+.options { display: grid; gap: var(--space-2); }
+.options button[aria-checked="true"] { background: var(--primary); color: var(--primary-foreground); border-color: var(--primary); }
+.appcard output { display: block; min-height: 2.5rem; margin-top: var(--space-1); font-family: var(--font-display); font-weight: 600; font-size: var(--text-30); line-height: 1.2; letter-spacing: var(--tracking-display); overflow-wrap: anywhere; }
+.appcard output.tone-neutral { color: var(--muted-foreground); font-family: var(--font-sans); font-weight: 400; font-size: var(--text-16); letter-spacing: 0; }
+.appcard output.tone-error { color: var(--destructive); font-family: var(--font-sans); font-weight: 400; font-size: var(--text-16); letter-spacing: 0; }
+.appcard .meta { min-height: 1.5rem; font-family: var(--font-mono); font-size: var(--text-14); color: var(--muted-foreground); overflow-wrap: anywhere; }
+.appcard.uv { width: 100%; }
+#canvas .holoview { display: block; width: 100%; max-width: 100%; border: var(--border-width) solid var(--border); border-radius: var(--radius-control); background: var(--background); }
+
+/* The proof sheet: every step the runtime took, and the evidence for it. */
+dialog#proof {
+  width: min(45rem, 100vw - 2rem);
+  max-height: calc(100dvh - 4rem);
+  margin: auto;
+  padding: var(--space-6);
+  overflow: auto;
+  border: var(--border-width) solid var(--border);
+  border-radius: var(--radius);
+  background: var(--popover);
+  color: var(--popover-foreground);
+  box-shadow: var(--shadow-overlay);
+}
+.dark dialog#proof { box-shadow: none; border-color: var(--border-strong); }
+dialog#proof::backdrop { background: var(--scrim); }
+dialog#proof h2 { margin: 0 0 var(--space-4); }
+dialog#proof h3 { margin: var(--space-6) 0 var(--space-2); font-size: var(--text-14); font-weight: 500; color: var(--muted-foreground); }
+dialog#proof .close { float: right; margin: calc(-1 * var(--space-2)) calc(-1 * var(--space-2)) 0 0; }
+#steps { display: grid; gap: var(--space-1); margin: 0; padding: 0; list-style: none; font-size: var(--text-14); }
+#steps li { display: grid; grid-template-columns: 1.25rem minmax(0, 1fr); overflow-wrap: anywhere; }
+#evidence dl { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: var(--space-1) var(--space-3); margin: 0; font-size: var(--text-14); }
+#evidence dt { color: var(--muted-foreground); }
+#evidence dd { margin: 0; font-family: var(--font-mono); overflow-wrap: anywhere; }
+#evidence p { margin: 0; font-size: var(--text-14); overflow-wrap: anywhere; }
+.vectors { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 2px var(--space-3); font-family: var(--font-mono); font-size: var(--text-14); }
+.vectors span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.rebuild { display: grid; gap: var(--space-2); font-size: var(--text-14); }
+.rebuild p { margin: 0; }
+.rebuild-go { justify-self: start; }
+.rebuild-out { display: grid; gap: 2px; margin: 0; padding: 0; list-style: none; }
+.ok-t { color: var(--success); }
+.bad-t { color: var(--destructive); }
+.muted-t { color: var(--muted-foreground); }
+
+@media (max-width: 599px) {
+  dialog#proof { padding: var(--space-4); }
+  .vectors { grid-template-columns: minmax(0, 1fr); }
+}
+
+@media (pointer: coarse) {
+  #canvas { --control: var(--touch); }
+}
+
+/* The immersive ground, from first paint. site/backdrop.js sets the classes
+   and the photo before the frame arrives; the frame's own sheet repeats these
+   rules once it loads. Under each of Holo Search's two photos lies a 40 px
+   copy of it, inline, so the first frame already shows the photo while the
+   full one loads. */
+html.immersive { background: var(--prism-backdrop-color, #151312); }
+html.immersive body { background: transparent; }
+html.immersive body::before {
+  content: "";
+  position: fixed;
+  top: var(--prism-window-top, 0px);
+  right: var(--prism-window-right, 0px);
+  bottom: var(--prism-window-bottom, 0px);
+  left: var(--prism-window-left, 0px);
+  border-radius: var(--prism-window-radius, 0px);
+  z-index: -1;
+  pointer-events: none;
+  background: linear-gradient(rgb(12 10 9 / 0.5), rgb(12 10 9 / 0.62)), var(--prism-backdrop, none) center / cover no-repeat, var(--prism-backdrop-color, #151312);
+}
+html.immersive[data-backdrop="Q1p7bh3SHj8"] body::before {
+  background: linear-gradient(rgb(12 10 9 / 0.5), rgb(12 10 9 / 0.62)), var(--prism-backdrop, none) center / cover no-repeat, url("data:image/webp;base64,UklGRrgAAABXRUJQVlA4IKwAAAAQBgCdASooABsAPtFUo00oJCMiNVQIAQAaCWcAyyw5X7vhbyF+pMSGq9m2YLhwU7Rfy+92VFZkGkAA/vrmfh4hnSz1ilWTm7g9bXs4UeTVsvoypN0zAo5SrJ+woGRf+yIX00lq1mRSducbh27meHVAgyMONCCViLXy3jNjh8kUDLg8hJ+5IK+KziOnO9Hc1jEo4vx3H51ymbcXm9AWJEOiXnTpwxzI0/lpDoAA") center / cover no-repeat, var(--prism-backdrop-color, #151312);
+}
+html.immersive[data-backdrop="oMcTmNHclZI"] body::before {
+  background: linear-gradient(rgb(12 10 9 / 0.5), rgb(12 10 9 / 0.62)), var(--prism-backdrop, none) center / cover no-repeat, url("data:image/webp;base64,UklGRsoAAABXRUJQVlA4IL4AAACwBgCdASooABsAPtFWok2oJCMiMBVaqQAaCUAYIdvhjwOUcuD/wP05LYBH761vJAIe7AZWc/CyviJFRxh4gAD++jp9Xqv/pLdp5u2PkbFn2byZTciFYSycaRs6F8erhUrPUVa2K15o7Ac1bjuEwYbk9U1B6or5JM3eWXS81La+LvH9h5d4HrB8z3NPMptgLWtMBifqp1D9+HJVmiESm+mWAcZdh0E4zWkf92Oyzn6M1qNR6g8mXcRr6dOW8AAA") center / cover no-repeat, var(--prism-backdrop-color, #151312);
+}
