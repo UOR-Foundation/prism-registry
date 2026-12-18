@@ -20,8 +20,8 @@ Start with the [read-only verification example](#first-read-only-check), then in
 - [Forks that stand in](#forks-that-stand-in)
 - [Opting out](#opting-out)
 - [Known limits](#not-yet-done)
-- [Architecture](docs/README.md) · [Verification](VERIFICATION.md) · [Governance](GOVERNANCE.md) · [Security](SECURITY.md)
 - [Repositories folded in](#repositories-folded-in)
+- [Architecture](docs/README.md) · [Verification](VERIFICATION.md) · [Governance](GOVERNANCE.md) · [Security](SECURITY.md)
 
 ## First read-only check
 
@@ -170,4 +170,5 @@ These repositories now live in folders here, with their history, as part of the 
 
 | Folder | Came from | Source commit | Notes |
 | --- | --- | --- | --- |
+| [`kappa-distribution/`](kappa-distribution/) | [UOR-Foundation/kappa-distribution](https://github.com/UOR-Foundation/kappa-distribution) | `4cb244dde08d` | A distribution scaffold with no code yet. It keeps its own MIT licence file. Its workflow under `kappa-distribution/.github/` doesn't run from a subfolder. |
 | [`holo-search/`](holo-search/) | [UOR-Foundation/holo-search](https://github.com/UOR-Foundation/holo-search) | `271fa77cfd03` | The holo-search Prism app (search over registry listings). Same MIT OR Apache-2.0 licence as this repository. Its PrismPM build, deploy and Pages workflows under `holo-search/.github/` don't run from a subfolder yet; see the fold pull request. |
