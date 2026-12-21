@@ -1,5 +1,5 @@
 # The end-to-end tests on two local mirrors, and the same pipeline against a real kappa node built from
-# UOR-Foundation/kappa-registry at a pinned commit: push, read back, and fetch the holo by its BLAKE3 address.
+# the pinned kappa/ tree: push, read back, and fetch the holo by its BLAKE3 address.
 name: test
 
 on:
@@ -54,11 +54,8 @@ jobs:
     timeout-minutes: 60
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
-        with:
-          repository: UOR-Foundation/kappa-registry
-          ref: b5e2c1f849f9cb87677c3b3964532d31bc6e87d8
-          path: kappa
+      - name: Check imported Kappa source tree
+        run: test "$(git rev-parse HEAD:kappa)" = bd07945e45aae232313125ef1efe65a3bd44075d
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0
         with:
           workspaces: kappa
@@ -66,7 +63,7 @@ jobs:
         working-directory: kappa
         run: |
           rustup toolchain install 1.95.0 --profile minimal
-          cargo +1.95.0 build --release -p kappa-server
+          cargo +1.95.0 build --locked --release -p kappa-server
       - name: Start a kappa node
         run: |
           mkdir -p "$RUNNER_TEMP/kappa-data"

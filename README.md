@@ -121,7 +121,7 @@ No token is ever given to a build. The `build` command refuses to run while any 
   below), with no secret and no write permission, and checks the whole Pages artifact. `deploy` publishes it and
   builds nothing. If the store job fails, nothing is deployed and the site already live stays as it is.
 - **`.github/workflows/test.yml`** runs the end-to-end tests. It also builds a kappa node from
-  UOR-Foundation/kappa-registry at a pinned commit, indexes an app into it twice, checks that the index BLAKE3 is
+  the pinned [Kappa source tree](kappa/), indexes an app into it twice, checks that the index BLAKE3 is
   unchanged, and fetches the holo back by its BLAKE3 address.
 - **`.github/workflows/store.yml`** is the store's admission gate on a pull request that changes it: the committed
   store must check, build and verify with its pinned prism-code, leave no drift, and refuse a planted drift in its
