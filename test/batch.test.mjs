@@ -1,12 +1,13 @@
 // The three-job run (discover, build, publish) on two local OCI layouts, and the checks the publish job makes on what
 // the build job hands it. Needs the network for one clone (no GitHub API) and Node 22. PRISM_TEST_REPO picks the app
-// (default humuhumu33/Casino), PRISM_TEST_BRANCH its default branch (default main).
+// (default trinityinvestor/Casino), PRISM_TEST_BRANCH its default branch (default main).
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { execFile } from 'node:child_process';
 import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { promisify } from 'node:util';
 import { headOf } from '../src/discover.mjs';
 import { parseMirror } from '../src/mirror.mjs';
@@ -14,7 +15,7 @@ import { buildBatch, previousIndex, publishBatch, starsOf } from '../src/indexer
 import { checkBatch, readBatch, readCandidates, writeBatch, writeCandidates } from '../src/batch.mjs';
 import { readRegistry } from '../src/reader.mjs';
 
-const REPO = process.env.PRISM_TEST_REPO ?? 'humuhumu33/Casino';
+const REPO = process.env.PRISM_TEST_REPO ?? 'trinityinvestor/Casino';
 const BRANCH = process.env.PRISM_TEST_BRANCH ?? 'main';
 const root = await mkdtemp(join(tmpdir(), 'prism-registry-batch-'));
 const a = parseMirror(`dir://${root.replaceAll('\\', '/')}/a`);
@@ -101,7 +102,7 @@ test('a candidates file the build job changed is refused by its SHA-256', async 
 
 test('the build command refuses to run beside a token', async () => {
   const run = promisify(execFile);
-  const bin = new URL('../bin/prism-registry.mjs', import.meta.url).pathname;
+  const bin = fileURLToPath(new URL('../bin/prism-registry.mjs', import.meta.url));
   await assert.rejects(
     run(process.execPath, [bin, 'build', '--candidates', candidatesFile, '--emit', join(root, 'never')], { env: { PATH: process.env.PATH ?? '', HOME: root, GITHUB_TOKEN: 'x' } }),
     (error) => /refuses to run with GITHUB_TOKEN set/.test(error.stderr),

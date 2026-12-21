@@ -82,8 +82,8 @@ jobs:
         env:
           GITHUB_TOKEN: ${{ github.token }}
         run: |
-          node bin/prism-registry.mjs index --mirror http://127.0.0.1:5000/prism --include humuhumu33/Casino --only --out first.json
-          node bin/prism-registry.mjs index --mirror http://127.0.0.1:5000/prism --include humuhumu33/Casino --only --out second.json
+          node bin/prism-registry.mjs index --mirror http://127.0.0.1:5000/prism --include trinityinvestor/Casino --only --out first.json
+          node bin/prism-registry.mjs index --mirror http://127.0.0.1:5000/prism --include trinityinvestor/Casino --only --out second.json
           test "$(jq -r .index first.json)" = "$(jq -r .index second.json)"
           node bin/prism-registry.mjs read --mirror http://127.0.0.1:5000/prism --out read.json
           jq -e '.index.apps | length == 1' read.json
