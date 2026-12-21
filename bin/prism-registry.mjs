@@ -7,6 +7,14 @@
 //   prism-registry site  [--mirror <spec>]... --out <dir> --base <https url>   a static mirror for GitHub Pages
 //   prism-registry check <owner/name>      build it from source and verify, as the registry would
 //
+// The Prism App Store (store/), laid out on the same Pages site by the workflow's store job (src/store.mjs):
+//   prism-registry store-carry --out <dir> --site <url> --index <sha256> --source <tree>
+//                        carries the published store when its index and source are this run's; exit 3 when not
+//   prism-registry store-covers --site <url> --dir <dir>   restores the covers the published store carries
+//   prism-registry store-site --out <dir> --site <url> --build <report.json> --index <sha256> --source <tree>
+//                        [--from <dir>] [--covers <dir>] [--carry <url>]...   lays out a store the job has built
+//   prism-registry pages-check <dir>       checks the whole Pages artifact before it is deployed
+//
 // The same index run in three steps, for three jobs that do not share a runner (the scheduled workflow):
 //   prism-registry discover [--include ...] [--owner ...] [--only] [--no-seeds] --out candidates.json
 //                        finds the candidates; prints the file's SHA-256. Needs only the GitHub token.
@@ -25,6 +33,7 @@ import { buildBatch, discoverCandidates, previousIndex, publishBatch, runIndexer
 import { checkBatch, readBatch, readCandidates, writeBatch, writeCandidates } from '../src/batch.mjs';
 import { readRegistry, storeView } from '../src/reader.mjs';
 import { writeSite } from '../src/site.mjs';
+import { carryStore, checkPages, earlierHolos, layOutStore, restoreCovers } from '../src/store.mjs';
 import { fromSource } from '../src/acquire.mjs';
 import { verifyHolo } from '../src/verify.mjs';
 import { fetchWithin } from '../src/util.mjs';
@@ -50,6 +59,13 @@ const { positionals, values } = parseArgs({
     sha256: { type: 'string' },
     emit: { type: 'string' },
     from: { type: 'string' },
+    site: { type: 'string' },
+    index: { type: 'string' },
+    source: { type: 'string' },
+    build: { type: 'string' },
+    covers: { type: 'string' },
+    dir: { type: 'string' },
+    carry: { type: 'string', multiple: true },
   },
 });
 const [command, target] = positionals;
@@ -142,7 +158,24 @@ if (command === 'index') {
   const { bytes, origin } = await fromSource({ fullName: repo.full_name, defaultBranch: repo.default_branch });
   const verdict = await verifyHolo(bytes);
   await out({ repository: repo.html_url, ...verdict, origin });
+} else if (command === 'store-carry') {
+  if (!values.out || !values.site || !values.index || !values.source) throw new Error('store-carry needs --out, --site, --index and --source');
+  const carried = await carryStore({ out: values.out, siteUrl: values.site, index: values.index, source: values.source });
+  process.stdout.write(`${JSON.stringify({ carried })}\n`);
+  if (!carried) process.exitCode = 3;
+} else if (command === 'store-covers') {
+  if (!values.site || !values.dir) throw new Error('store-covers needs --site and --dir');
+  process.stdout.write(`${JSON.stringify({ restored: await restoreCovers({ siteUrl: values.site, dir: values.dir }) })}\n`);
+} else if (command === 'store-site') {
+  if (!values.out || !values.site || !values.build || !values.index || !values.source) throw new Error('store-site needs --out, --site, --build, --index and --source');
+  const { summary } = JSON.parse(await readFile(values.build, 'utf8'));
+  const earlier = await earlierHolos([values.site, ...(values.carry ?? [])]);
+  const laid = await layOutStore({ out: values.out, site: values.from ?? 'store/app/.prism/site', address: summary?.address, index: values.index, source: values.source, siteUrl: values.site, earlier, covers: values.covers ?? null });
+  process.stdout.write(`${JSON.stringify(laid, null, 2)}\n`);
+} else if (command === 'pages-check') {
+  if (!target) throw new Error('name the Pages artifact folder');
+  process.stdout.write(`${JSON.stringify(await checkPages(target), null, 2)}\n`);
 } else {
-  console.error('usage: prism-registry index|discover|build|publish|read|site|check  (see the top of bin/prism-registry.mjs)');
+  console.error('usage: prism-registry index|discover|build|publish|read|site|check|store-carry|store-covers|store-site|pages-check  (see the top of bin/prism-registry.mjs)');
   process.exit(64);
 }

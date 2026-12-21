@@ -5,11 +5,13 @@
   <img src="assets/readme-banner.png" alt="Prism App Store, UOR Foundation" width="100%">
 </picture>
 
-[![Catalog publication workflow](https://github.com/UOR-Foundation/prism-app-store/actions/workflows/catalog.yml/badge.svg?branch=main)](https://github.com/UOR-Foundation/prism-app-store/actions/workflows/catalog.yml)
+[![Registry index and store publication](https://github.com/UOR-Foundation/prism-registry/actions/workflows/index.yml/badge.svg?branch=main)](https://github.com/UOR-Foundation/prism-registry/actions/workflows/index.yml)
+
+This store now lives in [UOR-Foundation/prism-registry](https://github.com/UOR-Foundation/prism-registry) under `store/`, folded in from UOR-Foundation/prism-app-store with its history. Run the commands below from `store/`.
 
 **Discover curated Prism applications and inspect the modeled admission and ranking rules behind their catalog.**
 
-[Open the store](https://uor-foundation.github.io/prism-app-store/) · [Model rules](#what-the-model-proves) · [Catalog pipeline](#how-it-stays-populated) · [Run locally](#run-it) · [Limits](#known-limits)
+[Open the store](https://uor-foundation.github.io/prism-registry/store/) · [Model rules](#what-the-model-proves) · [Catalog pipeline](#how-it-stays-populated) · [Run locally](#run-it) · [Limits](#known-limits)
 
 The store consumes registry-reported example counts and star counts. Its model decides admission and order for supplied records; upstream discovery, editorial exclusions, featured placement, and explicitly unverified external games are distinct from that model decision. It does not independently verify every app or guarantee complete discovery.
 
@@ -68,12 +70,12 @@ whose icon is the template's default gets a mark of its own instead: a line
 glyph read the same way, or its initials, on a tile coloured by its
 fingerprint. Both are presentation. The admitted catalog uses model answers for admission and ranking; curated exclusions and featured placement remain separate.
 
-`.github/workflows/catalog.yml` runs every ten minutes, on pushes to `main`, on manual dispatch, and on a `prism-registry-index` dispatch. Scheduled runs refresh only if the index differs from the published `index.txt`; the other triggers rebuild and publish after successful `check`, `build` and `verify`. Registry discovery and the store's explicit curation limit what appears here. A successful registry result is not a promise of inclusion. The `catalog.js` committed here is a snapshot
+The registry's [index workflow](../.github/workflows/index.yml) builds the store in its own `store` job on every index run, from the index that same run has just published (`node tools/catalog.mjs --pointer`), with no secret and no write permission, and publishes it at `store/` on the registry's Pages site after successful `check`, `build` and `verify` and a check of the whole Pages artifact. When neither the index nor `store/` has changed, the published store is carried instead of rebuilt. Registry discovery and the store's explicit curation limit what appears here. A successful registry result is not a promise of inclusion. The `catalog.js` committed here is a snapshot
 for local runs; the published store carries its own.
 
 ## Run it
 
-Use Node.js 22, as selected by the [catalog workflow](.github/workflows/catalog.yml). From a checkout of this repository, use the committed catalog snapshot for a first verification; no live catalog refresh is necessary.
+Use Node.js 22, as selected by the registry's [index workflow](../.github/workflows/index.yml). From a checkout of this repository, use the committed catalog snapshot for a first verification; no live catalog refresh is necessary.
 
 ```sh
 npx -y prism-code@0.11.3 check
@@ -97,6 +99,6 @@ app.
 
 [AGENTS.md](AGENTS.md) holds rules R1 to R6 and the order of work.
 [TEMPLATE-VERIFICATION.md](TEMPLATE-VERIFICATION.md) records this repository's
-gate and planted defects. The [candidate qualification workflow](.github/workflows/candidate-qualification.yml) verifies committed inputs without deploying Pages.
+gate and planted defects. The registry's [store workflow](../.github/workflows/store.yml) verifies committed inputs on a pull request without deploying Pages.
 
 Licensed under [MIT](LICENSE-MIT) or [Apache-2.0](LICENSE-APACHE).

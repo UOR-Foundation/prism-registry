@@ -1,32 +1,48 @@
-# Verify the committed candidate, not a refreshed or published catalog.
-# The existing catalog workflow remains the full publication gate.
-name: candidate qualification
+# The Prism App Store's admission gate for a pull request that changes it: the committed candidate (store/, with its
+# committed catalog snapshot) must check, build and verify with the store's pinned prism-code, the build must leave
+# no drift, and a planted drift in the generated CONFORMANCE.md must be refused (R1). Carried over from
+# UOR-Foundation/prism-app-store's candidate qualification when the store was folded in here. It publishes nothing:
+# the index workflow builds and publishes the store on main.
+name: store
 
 on:
   pull_request:
     branches: [main]
+    paths:
+      - "store/**"
+      - "src/store.mjs"
+      - "bin/prism-registry.mjs"
+      - ".github/workflows/store.yml"
+      - ".github/workflows/index.yml"
 
 permissions:
   contents: read
+
+concurrency:
+  group: store-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
 
 jobs:
   qualify:
     runs-on: ubuntu-24.04
     timeout-minutes: 20
+    defaults:
+      run:
+        working-directory: store
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
         with:
           persist-credentials: false
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
         with:
           node-version: 22
-      - name: Check, build and verify committed application
+      - name: Check, build and verify the committed store
         run: |
           npx -y prism-code@0.11.3 check --json
           npx -y prism-code@0.11.3 build --json
           npx -y prism-code@0.11.3 verify --json
       - name: Reject drift in tracked inputs or generated files
-        run: git diff --exit-code HEAD --
+        run: git diff --exit-code HEAD -- .
       - name: Prove generated conformance drift is refused
         shell: bash
         run: |
@@ -45,4 +61,4 @@ jobs:
           node -e 'const d=JSON.parse(require("fs").readFileSync(process.argv[1],"utf8")); if(!Array.isArray(d.diagnostics)||!d.diagnostics.some(x=>/CONFORMANCE\.md|\bR1\b/i.test(JSON.stringify(x)))) process.exit(1)' "$diagnostic"
           cp "$saved" CONFORMANCE.md
           npx -y prism-code@0.11.3 check --json
-          git diff --exit-code HEAD --
+          git diff --exit-code HEAD -- .

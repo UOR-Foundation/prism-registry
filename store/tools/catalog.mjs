@@ -9,8 +9,13 @@
 //
 // Usage: node tools/catalog.mjs            write app/view/catalog.js
 //        node tools/catalog.mjs --check    exit 1 when the index has changed
+//        node tools/catalog.mjs --pointer <file>
+//                                          read the index from a registry site written on this machine (the
+//                                          registry's store job passes the site its publish job has just written),
+//                                          not from the published registry; the snapshot is checked the same way
 import { createHash } from "node:crypto";
 import { readFile, writeFile } from "node:fs/promises";
+import { dirname, join } from "node:path";
 import { captureCovers, coverKey } from "./covers.mjs";
 
 // The Prism registry (UOR-Foundation/prism-registry): every app made with `npx prism-code@latest init`, found on
@@ -105,9 +110,12 @@ function markAll(apps) {
   }
 }
 
-const pointer = await (await fetch(POINTER, { cache: "no-store" })).json();
+const at = process.argv.indexOf("--pointer");
+const local = at > 0 ? process.argv[at + 1] : null;
+if (at > 0 && !local) throw new Error("--pointer needs the path of index/current.json");
+const pointer = local ? JSON.parse(await readFile(local, "utf8")) : await (await fetch(POINTER, { cache: "no-store" })).json();
 if (!/^[0-9a-f]{64}$/.test(pointer?.sha256 ?? "")) throw new Error("the index pointer names no SHA-256");
-const bytes = Buffer.from(await (await fetch(new URL(`${pointer.sha256}.json`, POINTER))).arrayBuffer());
+const bytes = local ? await readFile(join(dirname(local), `${pointer.sha256}.json`)) : Buffer.from(await (await fetch(new URL(`${pointer.sha256}.json`, POINTER))).arrayBuffer());
 if (createHash("sha256").update(bytes).digest("hex") !== pointer.sha256) throw new Error("the index snapshot is not the SHA-256 its pointer names");
 const index = JSON.parse(bytes.toString("utf8"));
 
