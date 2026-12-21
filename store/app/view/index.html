@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Prism App Store</title>
+  <meta name="description" content="Every Prism app that verifies, to find and open.">
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="prism.css">
+  <link rel="stylesheet" href="store.css">
+  <script src="prism-ui.js"></script>
+  <script type="module" src="prism.js"></script>
+  <script src="catalog.js"></script>
+  <script type="module" src="app.js"></script>
+</head>
+<body>
+  <div data-slot="app">
+    <div data-slot="split" class="min-h-screen">
+      <nav data-slot="sidebar" aria-label="Browse" class="hidden md:flex flex-col gap-5 p-5 sticky top-0 h-screen bg-transparent">
+        <a data-slot="brand" href="#discover" data-go="Discover"><span data-slot="brand-mark" aria-hidden="true"><span data-slot="icon" data-icon="store"></span></span><span data-slot="brand-name">Prism App Store</span></a>
+        <input data-slot="sidebar-input" type="search" id="search" placeholder="Search" aria-label="Search apps" autocomplete="off" spellcheck="false">
+        <ul data-slot="sidebar-menu" id="nav" class="grid gap-1"></ul>
+      </nav>
+      <main data-slot="page" class="grid content-start min-w-0" aria-busy="true" id="main">
+        <div class="grid gap-3 md:hidden">
+          <a data-slot="brand" href="#discover" data-go="Discover"><span data-slot="brand-mark" aria-hidden="true"><span data-slot="icon" data-icon="store"></span></span><span data-slot="brand-name">Prism App Store</span></a>
+          <input data-slot="input" type="search" id="search-small" placeholder="Search" aria-label="Search apps" autocomplete="off" spellcheck="false">
+          <div data-slot="native-select-wrapper">
+            <select data-slot="native-select" id="pick" aria-label="Category"></select>
+            <span data-slot="native-select-icon" aria-hidden="true"><span data-slot="icon" data-icon="chevron-down"></span></span>
+          </div>
+        </div>
+        <div id="view" class="grid min-w-0"></div>
+        <div id="state" role="status" aria-live="polite"></div>
+      </main>
+    </div>
+  </div>
+</body>
+</html>

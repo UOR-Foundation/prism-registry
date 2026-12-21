@@ -1,0 +1,128 @@
+# Keeps the store populated: reads the Prism registry's index (UOR-Foundation/prism-registry, which finds and
+# verifies every app made with `npx prism-code@latest init`), and when it
+# differs from the one the published store was built from, writes the catalog
+# again, proves and builds the store, and publishes the verified holo. The
+# published site carries index.txt, the SHA-256 of the index it was built from.
+# Nothing is committed (main takes changes only through pull requests), and a
+# run whose gate fails publishes nothing.
+name: catalog
+
+on:
+  schedule:
+    - cron: "*/10 * * * *"
+  push:
+    branches: [main]
+  workflow_dispatch:
+  # The registry can ask for a refresh the moment its index changes.
+  repository_dispatch:
+    types: [prism-registry-index]
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+  # To list this run's artifacts before the deploy looks for the site.
+  actions: read
+
+concurrency:
+  group: catalog
+  cancel-in-progress: false
+
+jobs:
+  refresh:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Read the index
+        id: index
+        run: |
+          current=$(curl -fsS https://uor-foundation.github.io/prism-registry/index/current.json | jq -r .sha256)
+          published=$(curl -fsS "https://${{ github.repository_owner }}.github.io/${{ github.event.repository.name }}/index.txt" | tr -d '[:space:]' || true)
+          echo "index $current, published ${published:-none}"
+          echo "sha=$current" >> "$GITHUB_OUTPUT"
+          if [ "$current" = "$published" ]; then echo "changed=false" >> "$GITHUB_OUTPUT"; else echo "changed=true" >> "$GITHUB_OUTPUT"; fi
+
+      # Covers (tools/covers.mjs): each app opened in the holospace in headless Chromium and pictured once it has
+      # drawn. They are kept by the holo's SHA-256, so an unchanged app is never opened again; the cache carries them
+      # from run to run.
+      - uses: actions/cache@v4
+        if: steps.index.outputs.changed == 'true' || github.event_name != 'schedule'
+        with:
+          path: covers
+          key: covers-${{ github.run_id }}
+          restore-keys: covers-
+      - name: Install the cover camera
+        if: steps.index.outputs.changed == 'true' || github.event_name != 'schedule'
+        run: |
+          npm install --no-save --no-audit --no-fund playwright@1.49.1
+          npx playwright install --with-deps chromium
+
+      - name: Write the catalog
+        if: steps.index.outputs.changed == 'true' || github.event_name != 'schedule'
+        run: node tools/catalog.mjs
+
+      - name: Check, build and verify
+        if: steps.index.outputs.changed == 'true' || github.event_name != 'schedule'
+        run: |
+          npx -y prism-code@0.11.3 check --json
+          npx -y prism-code@0.11.3 build --json > build.json
+          npx -y prism-code@0.11.3 verify --json
+
+      - name: Lay out the site
+        if: steps.index.outputs.changed == 'true' || github.event_name != 'schedule'
+        run: |
+          mkdir -p public
+          cp -r app/.prism/site/. public/
+          node -e 'console.log(/"index":"([0-9a-f]{64})"/.exec(require("fs").readFileSync("app/view/catalog.js","utf8"))[1])' > public/index.txt
+          # The holo is served at its own address, holo/<blake3>.holo, and the page names that file. A page and a
+          # holo cached apart (Pages keeps each for ten minutes) can then never disagree: the old app.holo beside
+          # a new page made the holospace refuse the store after every rebuild. The holo the live page names now
+          # is carried into this site too, so a page cached before this deploy still finds its bytes.
+          node -e '
+            const fs = require("fs");
+            const { summary } = JSON.parse(fs.readFileSync("build.json", "utf8"));
+            const site = "https://${{ github.repository_owner }}.github.io/${{ github.event.repository.name }}".toLowerCase();
+            const hex = /^blake3:([0-9a-f]{64})$/.exec(summary.address)[1];
+            fs.mkdirSync("public/holo", { recursive: true });
+            fs.copyFileSync("public/app.holo", `public/holo/${hex}.holo`);
+            const holo = `${site}/holo/${hex}.holo`;
+            const to = `https://hologram-technologies.github.io/holospace-shell/space.html#app=${summary.address}&holo=${encodeURIComponent(holo)}`;
+            fs.writeFileSync("public/index.html", `<!doctype html><meta charset="utf-8"><title>Prism App Store</title><meta http-equiv="refresh" content="0;url=${to}"><link rel="canonical" href="${to}"><p><a href="${to}">Open the Prism App Store</a></p>\n`);
+            fs.writeFileSync("current.txt", hex);
+          '
+          live=$(curl -fsS "https://${{ github.repository_owner }}.github.io/${{ github.event.repository.name }}/" || true)
+          prev=$(printf '%s' "$live" | grep -oE 'app=blake3(:|%3A)[0-9a-f]{64}' | head -1 | grep -oE '[0-9a-f]{64}$' || true)
+          prev_holo=$(printf '%s' "$live" | grep -oE 'holo=[^"&]+' | head -1 | cut -d= -f2 | node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>process.stdout.write(decodeURIComponent(s.trim())))' || true)
+          if [ -n "$prev" ] && [ "$prev" != "$(cat current.txt)" ] && [ -n "$prev_holo" ]; then
+            curl -fsS "$prev_holo" -o "public/holo/$prev.holo" && echo "carried the live holo $prev" || echo "the live holo $prev could not be read"
+          fi
+
+      - uses: actions/upload-pages-artifact@v3
+        if: steps.index.outputs.changed == 'true' || github.event_name != 'schedule'
+        with:
+          path: public
+      # deploy-pages looks the site's artifact up once and fails when GitHub's listing has not caught up with the
+      # upload ("no artifacts named github-pages" a second after uploading it). So the listing is asked every 5 s,
+      # for up to two minutes, before the deploy; past that the deploy goes ahead and reports as before.
+      - name: Wait until GitHub lists the uploaded site
+        if: steps.index.outputs.changed == 'true' || github.event_name != 'schedule'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          for i in $(seq 1 24); do
+            listed=$(gh api "repos/${{ github.repository }}/actions/runs/${{ github.run_id }}/artifacts?name=github-pages" --jq '.total_count' || echo 0)
+            if [ "${listed:-0}" -ge 1 ]; then echo "the site is listed after $(( (i - 1) * 5 )) s"; sleep 5; exit 0; fi
+            sleep 5
+          done
+          echo "::warning::GitHub did not list the site's artifact within two minutes; deploying anyway"
+      - id: deploy
+        if: steps.index.outputs.changed == 'true' || github.event_name != 'schedule'
+        uses: actions/deploy-pages@v4
