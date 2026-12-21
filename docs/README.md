@@ -8,6 +8,9 @@ Decentralized Prism application registry. Preserve BLAKE3 identity, untrusted-mi
 - [kernel](../kernel): Pinned build/verification surface.
 - [forks.json](../forks.json): Existing discovery configuration.
 - [.github/workflows/test.yml](../.github/workflows/test.yml): Local-mirror and pinned Kappa qualification.
-- [.github/workflows/index.yml](../.github/workflows/index.yml): Scheduled indexing and mirror publication, as separate discover, build and publish jobs.
+- [.github/workflows/index.yml](../.github/workflows/index.yml): Scheduled indexing and mirror publication, as separate discover, build, publish, store and deploy jobs.
 - [src/batch.mjs](../src/batch.mjs): The checks the publish job makes on what the build job hands over.
+- [store](../store): The Prism App Store, a Prism app, folded in from UOR-Foundation/prism-app-store; built and published by the index workflow's `store` job.
+- [src/store.mjs](../src/store.mjs): The store's layout on the Pages site and the check of the whole Pages artifact before deploy.
+- [.github/workflows/store.yml](../.github/workflows/store.yml): The store's pull request admission gate.
 - [Governance](../GOVERNANCE.md), [maintainer evidence](../MAINTAINERS.md), and [verification](../VERIFICATION.md): authority and qualification boundaries.

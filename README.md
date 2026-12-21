@@ -112,28 +112,45 @@ No token is ever given to a build. The `build` command refuses to run while any 
 
 ## Automation
 
-- **`.github/workflows/index.yml`** runs every 15 minutes, as three jobs on three runners. `discover` finds the
+- **`.github/workflows/index.yml`** runs every 15 minutes, as five jobs on five runners. `discover` finds the
   candidates. `build` builds and verifies every app with no secret and no write permission. `publish`, in the
   `registry-publish` environment, checks what the build job handed over (`src/batch.mjs`) and runs no build. It
   always writes `ghcr.io/<owner>/prism-registry`, using `GITHUB_TOKEN`, so there is no secret to create. It also
   writes every kappa node in the repository variable `KAPPA_MIRRORS`, using the tokens in the secret
-  `KAPPA_MIRROR_TOKENS`. Then it publishes the static mirror to Pages.
+  `KAPPA_MIRROR_TOKENS`, and writes the static mirror. `store` builds the Prism App Store into that mirror (see
+  below), with no secret and no write permission, and checks the whole Pages artifact. `deploy` publishes it and
+  builds nothing. If the store job fails, nothing is deployed and the site already live stays as it is.
 - **`.github/workflows/test.yml`** runs the end-to-end tests. It also builds a kappa node from
   UOR-Foundation/kappa-registry at a pinned commit, indexes an app into it twice, checks that the index BLAKE3 is
   unchanged, and fetches the holo back by its BLAKE3 address.
+- **`.github/workflows/store.yml`** is the store's admission gate on a pull request that changes it: the committed
+  store must check, build and verify with its pinned prism-code, leave no drift, and refuse a planted drift in its
+  generated `CONFORMANCE.md`.
 
 ## The Prism App Store
 
-The static mirror serves `index/current.json` in the exact shape registry.uor.foundation serves
-(`prism/index-pointer/2`). So the store's `tools/catalog.mjs` reads this registry by changing one URL:
+The store's source is [`store/`](store/), folded in from UOR-Foundation/prism-app-store with its history. It is
+published at <https://uor-foundation.github.io/prism-registry/store/>, on this site, beside the index it lists.
 
-```diff
--const POINTER = "https://registry.uor.foundation/index/current.json";
-+const POINTER = "https://<owner>.github.io/prism-registry/index/current.json";
-```
+On every index run the `store` job:
 
-Checked locally: the store's unchanged `catalog.mjs` read this pointer and listed Casino, with 122 of 122 examples
-and its holo served from `holo/<address>.holo`.
+1. carries the published store unchanged, each file checked against the SHA-256 in `store/manifest.json`, when the
+   index this run published and the `store/` tree are the ones it was built from; otherwise
+2. restores the covers the published store carries, writes the catalog from the index the `publish` job has just
+   written (`store/tools/catalog.mjs --pointer`, which checks the snapshot against its pointer's SHA-256 as it does
+   over the network), and checks, builds and verifies the store with its pinned `prism-code@0.11.3`;
+3. lays it out at `store/` (`node bin/prism-registry.mjs store-site`): the page redirects into the holospace and
+   names the holo by its address, `holo/<blake3>.holo`. Up to eight holos that earlier pages named are carried,
+   each checked against its address, including the one the store's old address last served, so a page cached
+   before a deploy still finds its bytes;
+4. checks the whole artifact (`pages-check`): the pointer, snapshot and canonical index, every holo against its
+   name, the store written from this very index, and every store file against its manifest.
+
+The store's old address, <https://uor-foundation.github.io/prism-app-store/>, is served by the archived
+UOR-Foundation/prism-app-store until its last deploy is replaced by a redirect to the new address (see the fold
+pull request). Inside this registry the store is discovered from `store/` like the kernel is from `kernel/`
+(`apps/uor-foundation/prism-registry/store`); the name `uor-foundation/prism-registry` stays with the kernel,
+which comes first in the index.
 
 ## Forks that stand in
 
@@ -172,3 +189,4 @@ These repositories now live in folders here, with their history, as part of the 
 | --- | --- | --- | --- |
 | [`kappa-distribution/`](kappa-distribution/) | [UOR-Foundation/kappa-distribution](https://github.com/UOR-Foundation/kappa-distribution) | `4cb244dde08d` | A distribution scaffold with no code yet. It keeps its own MIT licence file. Its workflow under `kappa-distribution/.github/` doesn't run from a subfolder. |
 | [`holo-search/`](holo-search/) | [UOR-Foundation/holo-search](https://github.com/UOR-Foundation/holo-search) | `271fa77cfd03` | The holo-search Prism app (search over registry listings). Same MIT OR Apache-2.0 licence as this repository. Its PrismPM build, deploy and Pages workflows under `holo-search/.github/` don't run from a subfolder yet; see the fold pull request. |
+| [`store/`](store/) | [UOR-Foundation/prism-app-store](https://github.com/UOR-Foundation/prism-app-store) | `07a64b452d07` | The Prism App Store, a Prism app. Its MIT and Apache-2.0 licence files come with it. Its two workflows are replaced by the `store` job in `index.yml` and by `store.yml`. |

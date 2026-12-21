@@ -2,10 +2,13 @@
 # each from source with the pinned prism-code (or fetches what its Pages site serves), verifies it and replays every
 # example, then writes every mirror and publishes the static mirror on GitHub Pages.
 #
-# The run is three jobs on three runners, so no app build ever shares a runner with a token that can write:
+# The run is five jobs on five runners, so no app build ever shares a runner with a token that can write:
 #   discover  finds the candidates, with PRISM_DISCOVERY_TOKEN (public read) and a read-only GITHUB_TOKEN
 #   build     builds and verifies every candidate with no secret and a read-only token it never sees
 #   publish   checks the build's batch (src/batch.mjs), then writes every mirror and the static site; runs no build
+#   store     builds the Prism App Store (store/) from the index publish has just written, with no secret and a
+#             read-only token, lays it out at store/ in the site and checks the whole Pages artifact (src/store.mjs)
+#   deploy    deploys that artifact; builds nothing
 # The candidates go from discover to publish with a SHA-256 the build job cannot change.
 #
 # Mirrors: ghcr.io/<owner>/prism-registry always (GITHUB_TOKEN, no secret to create), plus every kappa node named in
@@ -154,6 +157,109 @@ jobs:
             test -f index-report.json && jq -r '.mirrors[] | "- \(.spec): \(if .ok then "ok, \(.pushed) pushed, \(.healed) healed" else "failed: \(.error)" end)"' index-report.json
           } >> "$GITHUB_STEP_SUMMARY"
 
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: registry-site
+          path: site
+          include-hidden-files: true
+          retention-days: 1
+
+  # The Prism App Store, built here and nowhere else: no secret, a read-only token no step is given, and no
+  # credential left in git. Its catalog is written from the index publish has just written (store/tools/catalog.mjs
+  # --pointer), so the store always lists the index this same site publishes. When neither that index nor store/ has
+  # changed since the published store was built, the published store is carried, each file checked by its SHA-256,
+  # and nothing is built. Either way the whole Pages artifact is checked (pages-check) before it is uploaded.
+  store:
+    needs: publish
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: 22
+      - run: npm ci --no-audit --no-fund
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          name: registry-site
+          path: site
+
+      - name: Name the store's site and what it is built from
+        id: store
+        run: |
+          owner=$(printf '%s' "${{ github.repository_owner }}" | tr '[:upper:]' '[:lower:]')
+          echo "site=https://$owner.github.io/${{ github.event.repository.name }}/store" >> "$GITHUB_OUTPUT"
+          echo "legacy=https://$owner.github.io/prism-app-store" >> "$GITHUB_OUTPUT"
+          echo "index=$(jq -r .sha256 site/index/current.json)" >> "$GITHUB_OUTPUT"
+          echo "source=$(git rev-parse HEAD:store)" >> "$GITHUB_OUTPUT"
+
+      - name: Carry the published store if nothing it is built from has changed
+        id: carry
+        run: |
+          set +e
+          node bin/prism-registry.mjs store-carry --out site/store --site "${{ steps.store.outputs.site }}" \
+            --index "${{ steps.store.outputs.index }}" --source "${{ steps.store.outputs.source }}"
+          code=$?
+          set -e
+          if [ "$code" -eq 0 ]; then echo "build=false" >> "$GITHUB_OUTPUT"; exit 0; fi
+          if [ "$code" -ne 3 ]; then exit "$code"; fi
+          rm -rf site/store
+          echo "build=true" >> "$GITHUB_OUTPUT"
+
+      # Covers (store/tools/covers.mjs): each listed app opened in the holospace in headless Chromium and pictured once
+      # it has drawn. They are kept by the holo's SHA-256 and published beside the store, so an unchanged app is
+      # never opened again.
+      - name: Restore the covers the published store carries
+        if: steps.carry.outputs.build == 'true'
+        run: node bin/prism-registry.mjs store-covers --site "${{ steps.store.outputs.site }}" --dir store/covers
+      - name: Install the cover camera
+        if: steps.carry.outputs.build == 'true'
+        run: |
+          npm install --no-save --no-audit --no-fund playwright@1.49.1
+          npx playwright install --with-deps chromium
+
+      - name: Write the catalog from this run's index
+        if: steps.carry.outputs.build == 'true'
+        working-directory: store
+        run: node tools/catalog.mjs --pointer ../site/index/current.json
+
+      - name: Check, build and verify the store with its pinned prism-code
+        if: steps.carry.outputs.build == 'true'
+        working-directory: store
+        run: |
+          npx -y prism-code@0.11.3 check --json
+          npx -y prism-code@0.11.3 build --json > "$RUNNER_TEMP/store-build.json"
+          npx -y prism-code@0.11.3 verify --json
+
+      - name: Refuse drift in anything but the catalog
+        if: steps.carry.outputs.build == 'true'
+        run: git diff --exit-code HEAD -- store ':(exclude)store/app/view/catalog.js'
+
+      - name: Lay out the store
+        if: steps.carry.outputs.build == 'true'
+        run: |
+          node bin/prism-registry.mjs store-site --out site/store --site "${{ steps.store.outputs.site }}" \
+            --build "$RUNNER_TEMP/store-build.json" --index "${{ steps.store.outputs.index }}" \
+            --source "${{ steps.store.outputs.source }}" --from store/app/.prism/site --covers store/covers \
+            --carry "${{ steps.store.outputs.legacy }}"
+
+      - name: Check the whole Pages artifact
+        run: node bin/prism-registry.mjs pages-check site
+
+      - name: Report
+        if: always()
+        run: |
+          {
+            echo "## Prism App Store"
+            echo "- index ${{ steps.store.outputs.index }}, store/ tree ${{ steps.store.outputs.source }}"
+            echo "- built this run: ${{ steps.carry.outputs.build }}"
+            test -f site/store/holo/history.json && jq -r '"- holo blake3:\(.[0]), \(length) kept"' site/store/holo/history.json
+          } >> "$GITHUB_STEP_SUMMARY"
+
       - uses: actions/upload-pages-artifact@56afc609e74202658d3ffba0e8f6dda462b719fa
         with:
           path: site
@@ -161,7 +267,7 @@ jobs:
   # Deploying in its own job, after the upload has finished, as GitHub's Pages actions expect: deploying in the
   # uploading job can look for the artifact before it is listed.
   deploy:
-    needs: publish
+    needs: store
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     permissions:

@@ -1,0 +1,473 @@
+<!doctype html>
+<html lang="en" class="immersive">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Preview: Prism Foundry with a holospace window</title>
+<!-- Design preview only: Foundry's layout, its window an isolated holospace (holospace-shell space.html, #embed=1),
+     and a sidebar the visitor arranges: drag to reorder, Alt with an arrow key, and Edit sidebar under More. -->
+<style>
+  @font-face { font-family: Geist; src: url(fonts/Geist-Regular.woff2) format("woff2"); font-weight: 400; }
+  @font-face { font-family: Geist; src: url(fonts/Geist-Medium.woff2) format("woff2"); font-weight: 500; }
+  @font-face { font-family: Geist; src: url(fonts/Geist-SemiBold.woff2) format("woff2"); font-weight: 600; }
+  @font-face { font-family: Archivo; src: url(fonts/Archivo-Bold.woff2) format("woff2"); font-weight: 700; }
+  /* Foundry's three looks: light, dark and immersive (the photo), from its brand kit. */
+  :root { --window: #151312; --foreground: #f6f5f4; --muted-foreground: #a6a4a2; --primary: #e7e5e3; --primary-foreground: #1e1c1b; --sidebar: #1e1c1b; --sidebar-accent: #282624; --popover: rgb(30 28 27 / .94); --border: #ffffff1a; --ring: #757371; --success: #5fd18b; --destructive: #ff6467; --shadow: #0a0a0a59; --font-sans: Geist, Inter, sans-serif; --font-display: Archivo, Geist, sans-serif; }
+  :root.light { --foreground: #302b28; --muted-foreground: #6b6660; --primary: #302b28; --primary-foreground: #f3f3ee; --sidebar: #eae9e1; --sidebar-accent: #e0dfd6; --popover: #ffffff; --border: #deddd4; --ring: #a8a399; --window: #f3f3ee; --shadow: #0a0a0a2e; }
+  :root.light { color-scheme: light; } :root.dark, :root.immersive { color-scheme: dark; }
+  * { box-sizing: border-box; margin: 0; }
+  html, body { height: 100%; }
+  body { background: var(--sidebar); color: var(--foreground); font: 16px/1.5 var(--font-sans); overflow: hidden; -webkit-font-smoothing: antialiased; }
+  button, a { font: inherit; color: inherit; background: none; border: 0; cursor: pointer; text-decoration: none; text-align: start; }
+  :focus-visible { outline: 2px solid var(--ring); outline-offset: -2px; }
+  .app { display: grid; grid-template-columns: 233px minmax(0, 1fr); height: 100vh; }
+  body.rail .app { grid-template-columns: 64px minmax(0, 1fr); }
+  aside { display: flex; flex-direction: column; gap: 21px; padding: 13px 8px; min-width: 0; }
+  .brand { display: flex; align-items: center; gap: 13px; height: 48px; padding: 0 13px; font: 600 20px/1 var(--font-display); letter-spacing: -0.03em; white-space: nowrap; overflow: hidden; }
+  nav { display: grid; gap: 4px; }
+  nav svg, .menu svg, .icon svg { width: 20px; height: 20px; flex: none; fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round; }
+  .row { width: 100%; display: flex; align-items: center; gap: 13px; height: 40px; padding: 0 13px; border-radius: 10px; font-size: 16px; font-weight: 500; white-space: nowrap; }
+  .row:hover, .row[aria-current], .row[aria-expanded="true"] { background: var(--sidebar-accent); }
+  .primary { background: var(--primary); color: var(--primary-foreground); height: 44px; margin-bottom: 8px; }
+  .primary:hover { background: var(--primary); opacity: .92; }
+  body.rail .label { display: none; }
+  body.rail .row { justify-content: center; padding: 0; width: 48px; height: 48px; margin-inline: auto; }
+  body.rail .brand { justify-content: center; padding: 0; }
+
+  /* Reordering: an item lifts under the pointer, the others slide out of its way, and it settles where it is let go. */
+  .items { list-style: none; padding: 0; display: grid; gap: 4px; }
+  .items li { position: relative; border-radius: 10px; }
+  .grip { margin-left: auto; width: 16px !important; height: 16px !important; opacity: 0; color: var(--muted-foreground); transition: opacity .14s; }
+  .items li:hover .grip, .items li.lifted .grip { opacity: .9; }
+  .items li.lifted { z-index: 2; }
+  .items li.lifted .row { background: var(--popover); box-shadow: 0 1px 0 #ffffff14 inset, 0 8px 24px var(--shadow), 0 0 0 1px var(--border); transform: scale(1.03); transition: transform .12s, box-shadow .12s; }
+  .items li.settling { transition: transform .18s cubic-bezier(.2, .8, .2, 1); }
+  body.dragging, body.dragging * { cursor: grabbing !important; user-select: none; }
+  body.rail .grip { display: none; }
+
+  .more-wrap { position: relative; }
+  .menu { position: absolute; left: 0; bottom: calc(100% + 6px); z-index: 20; width: 233px; padding: 8px; border-radius: 13px; border: 1px solid var(--border); background: var(--popover); backdrop-filter: blur(24px); box-shadow: 0 12px 32px var(--shadow); display: grid; gap: 2px; }
+  body.rail .menu { left: 56px; bottom: auto; top: 0; }
+  .menu .head { font-size: 14px; color: var(--muted-foreground); padding: 8px 8px 4px; }
+  .menu button, .menu label { display: flex; align-items: center; gap: 13px; height: 36px; padding: 0 8px; border-radius: 8px; font-size: 15px; cursor: pointer; width: 100%; }
+  .menu button:hover, .menu label:hover { background: var(--sidebar-accent); }
+  .menu svg { width: 18px; height: 18px; }
+  .menu input { margin-left: auto; accent-color: var(--foreground); width: 16px; height: 16px; }
+  .menu input:disabled { opacity: .4; }
+  .menu hr { border: 0; border-top: 1px solid var(--border); margin: 6px 0; }
+  .menu .quiet { color: var(--muted-foreground); }
+  .hint { font-size: 14px; color: var(--muted-foreground); padding: 0 8px 4px; }
+
+  .window { margin: 8px 8px 8px 0; border: 1px solid var(--border); border-radius: 13px; overflow: hidden; display: grid; grid-template-rows: 48px minmax(0, 1fr); background: var(--window); }
+  :root.immersive .window { background: url(backdrop.jpg) center / cover no-repeat, #151312; }
+  /* The toolbar, as a browser draws it: sidebar, back, forward, reload, then the address bar across the rest. */
+  .window { grid-template-rows: 52px minmax(0, 1fr); }
+  .topbar { position: relative; z-index: 5; display: flex; align-items: center; gap: 4px; padding: 0 10px; border-bottom: 1px solid var(--border); background: color-mix(in srgb, var(--window) 62%, transparent); backdrop-filter: blur(22px) saturate(1.4); -webkit-backdrop-filter: blur(22px) saturate(1.4); }
+  .tb { width: 34px; height: 34px; flex: none; border-radius: 999px; display: grid; place-items: center; color: var(--foreground); opacity: .82; transition: background .14s, opacity .14s, transform .1s; }
+  .tb:hover:not(:disabled) { background: color-mix(in srgb, var(--foreground) 9%, transparent); opacity: 1; }
+  .tb:active:not(:disabled) { transform: scale(.92); }
+  .tb:disabled { opacity: .28; cursor: default; }
+  .tb svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+  .tb.spin svg { animation: spin .5s cubic-bezier(.3, .7, .3, 1); }
+  @keyframes spin { to { transform: rotate(360deg); } }
+  .sep { width: 1px; height: 20px; margin: 0 6px; background: var(--border); flex: none; }
+  .shield { width: 18px; height: 18px; flex: none; fill: none; stroke-width: 1.9; stroke-linecap: round; stroke-linejoin: round; }
+  .shield.wait { stroke: var(--muted-foreground); } .shield.good { stroke: var(--success); } .shield.bad { stroke: var(--destructive); }
+  /* The address bar, as the holospace frame draws it: the shield, holo:// and the app's name, and share. It is also
+     the way to any app: type, and the Prism index answers below; pick one and it opens in this window. */
+  .addr { position: relative; flex: 1; min-width: 180px; margin: 0 8px; }
+  .addr-field { display: flex; align-items: center; gap: 10px; height: 36px; padding: 0 6px 0 14px; border-radius: 999px; border: 1px solid transparent; background: color-mix(in srgb, var(--foreground) 7%, transparent); transition: background .16s, border-color .16s, box-shadow .16s; }
+  .addr-field:hover { background: color-mix(in srgb, var(--foreground) 10%, transparent); }
+  .addr-field:focus-within { background: var(--popover); border-color: color-mix(in srgb, var(--foreground) 26%, transparent); box-shadow: 0 0 0 4px color-mix(in srgb, var(--foreground) 7%, transparent), 0 8px 24px var(--shadow); }
+  .addr .shield { width: 16px; height: 16px; }
+  .addr .find { width: 16px; height: 16px; flex: none; fill: none; stroke: var(--muted-foreground); stroke-width: 1.9; stroke-linecap: round; }
+  .addr-text { position: relative; flex: 1; min-width: 0; height: 100%; }
+  .addr-text input { position: absolute; inset: 0; width: 100%; border: 0; outline: 0; background: transparent; color: var(--foreground); font: 500 14px var(--font-sans); padding: 0; }
+  .addr-text input::placeholder { color: var(--muted-foreground); }
+  .addr-shown { position: absolute; inset: 0; display: flex; align-items: center; font-size: 14px; white-space: nowrap; overflow: hidden; pointer-events: none; }
+  .addr-shown .scheme { color: var(--muted-foreground); }
+  .addr-shown .host { font-weight: 600; }
+  .addr:not(.editing) .addr-text input:not(:placeholder-shown) { color: transparent; }
+  .addr.editing .addr-shown, .addr-shown:empty { display: none; }
+  .addr-act { width: 26px; height: 26px; border-radius: 999px; display: grid; place-items: center; color: var(--muted-foreground); flex: none; }
+  .addr-act:hover { background: var(--sidebar-accent); color: var(--foreground); }
+  .addr-act svg { width: 15px; height: 15px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+  .suggest { position: absolute; left: 0; right: 0; top: calc(100% + 6px); z-index: 30; padding: 6px; border-radius: 13px; border: 1px solid var(--border); background: var(--popover); backdrop-filter: blur(24px); box-shadow: 0 16px 40px var(--shadow); list-style: none; display: grid; gap: 2px; max-height: 60vh; overflow: auto; }
+  .suggest li { display: grid; grid-template-columns: 28px 1fr auto; align-items: center; gap: 10px; padding: 6px 8px; border-radius: 8px; cursor: pointer; }
+  .suggest li[aria-selected="true"] { background: var(--sidebar-accent); }
+  .suggest .tile { width: 28px; height: 28px; border-radius: 8px; display: grid; place-items: center; color: #fff; font: 600 12px var(--font-sans); }
+  .suggest .t { min-width: 0; display: grid; }
+  .suggest .n { font-size: 14px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .suggest .s { font-size: 14px; color: var(--muted-foreground); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .suggest .k { font-size: 14px; color: var(--muted-foreground); }
+  .suggest .none { padding: 10px; color: var(--muted-foreground); font-size: 14px; display: block; cursor: default; }
+  .copied { position: absolute; right: 0; top: calc(100% + 6px); font-size: 14px; padding: 4px 10px; border-radius: 999px; background: var(--popover); border: 1px solid var(--border); }
+  .body { position: relative; min-height: 0; }
+  .home { position: absolute; inset: 0; display: grid; place-content: center; text-align: center; gap: 21px; padding: 34px; }
+  .home h1 { font: 700 clamp(34px, 4.2vw, 55px)/1.06 var(--font-display); letter-spacing: -0.03em; }
+  .home h1 em { font-family: Georgia, serif; font-style: italic; font-weight: 400; }
+  .home p { color: var(--muted-foreground); }
+  /* The holospace: an isolated page of another origin, filling the window under the header, edge to edge. */
+  iframe { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; background: transparent; color-scheme: normal; }
+  .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+  [hidden] { display: none !important; }
+</style>
+</head>
+<body>
+<div class="app">
+  <aside>
+    <div class="brand"><svg width="20" height="20" viewBox="0 0 100 100" fill="currentColor" aria-hidden="true"><path d="M50 8 L50 60 L8 86 Z"/><path d="M50 8 L92 86 L50 60 Z" fill-opacity=".6"/><path d="M8 86 L50 60 L92 86 Z" fill-opacity=".3"/></svg><span class="label">Prism Foundry</span></div>
+    <nav aria-label="Foundry">
+      <a class="row primary" title="New app"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 8v8M8 12h8"/></svg><span class="label">New app</span></a>
+      <ul id="items" class="items" aria-describedby="reorder-help"></ul>
+      <div class="more-wrap">
+        <button class="row" id="more" aria-haspopup="menu" aria-expanded="false" title="More"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="5" cy="12" r="1"/><circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/></svg><span class="label">More</span></button>
+        <div id="more-menu" class="menu" role="menu" hidden></div>
+      </div>
+    </nav>
+    <p id="reorder-help" class="sr">Drag an item to move it, or press Alt with the up or down arrow.</p>
+    <p id="announce" class="sr" aria-live="polite"></p>
+  </aside>
+  <div class="window">
+    <header class="topbar">
+      <button class="tb" id="toggle" aria-label="Toggle sidebar" title="Toggle sidebar"><svg viewBox="0 0 24 24"><rect x="3.5" y="4.5" width="17" height="15" rx="2.5"/><path d="M9.5 4.5v15"/></svg></button>
+      <span class="sep"></span>
+      <button class="tb" id="back" aria-label="Back" title="Back (Alt+Left)" disabled><svg viewBox="0 0 24 24"><path d="M19 12H5M11 6l-6 6 6 6"/></svg></button>
+      <button class="tb" id="reload" aria-label="Reload" title="Reload"><svg viewBox="0 0 24 24"><path d="M20 12a8 8 0 1 1-2.34-5.66"/><path d="M20 4v5h-5"/></svg></button>
+      <span class="sr" id="where" aria-live="polite">Home</span>
+      <form class="addr" id="addr" role="search" autocomplete="off">
+        <div class="addr-field">
+          <svg class="shield" id="shield" viewBox="0 0 24 24" hidden><path d="M12 3.5 5 6v5.5c0 4.2 2.9 7.55 7 9 4.1-1.45 7-4.8 7-9V6z"/><path d="m9.25 12 2 2 3.75-3.75"/></svg>
+          <svg class="find" id="find" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="m20 20-4.2-4.2"/></svg>
+          <span class="addr-text">
+            <span class="addr-shown" id="addr-shown" aria-hidden="true"></span>
+            <input id="omnibox" type="text" role="combobox" aria-label="Search Prism apps, or paste a holo address" aria-autocomplete="list" aria-expanded="false" aria-controls="suggest" placeholder="Search Prism apps" spellcheck="false" autocapitalize="none" enterkeyhint="go">
+          </span>
+          <button type="button" class="addr-act" id="share" title="Copy link" aria-label="Copy link" hidden><svg viewBox="0 0 24 24"><circle cx="18" cy="5" r="2.5"/><circle cx="6" cy="12" r="2.5"/><circle cx="18" cy="19" r="2.5"/><path d="m8.2 10.8 7.6-4.4M8.2 13.2l7.6 4.4"/></svg></button>
+        </div>
+        <ul class="suggest" id="suggest" role="listbox" hidden></ul>
+        <span class="copied" id="copied" role="status" hidden>Link copied</span>
+      </form>
+      <button class="tb" id="look" aria-label="Appearance" title="Appearance: immersive"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg></button>
+      <button class="tb" id="full" aria-label="Full screen" title="Full screen"><svg viewBox="0 0 24 24"><path d="M4 9V5a1 1 0 0 1 1-1h4M15 4h4a1 1 0 0 1 1 1v4M20 15v4a1 1 0 0 1-1 1h-4M9 20H5a1 1 0 0 1-1-1v-4"/></svg></button>
+    </header>
+    <div class="body">
+      <div class="home" id="home"><h1>Build your ideas with <em>Prism</em></h1><p>Drag a sidebar item to move it. More holds the rest, and Edit sidebar.</p></div>
+      <iframe id="space" hidden title="The app" allow="fullscreen; clipboard-write"></iframe>
+    </div>
+  </div>
+</div>
+<script src="../app/view/catalog.js"></script>
+<script>
+// The holospace is another origin (the shell, here on its own port), so this page reads nothing of it: it hears
+// only the shell's { holospace } reports and its { holospaceAsks: "theme" }, from that frame and no other.
+const SHELL = "http://127.0.0.1:4330/space.html";
+const $ = (id) => document.getElementById(id);
+const space = $("space");
+const ICON = {
+  home: '<path d="M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6h-6v6H4a1 1 0 0 1-1-1z"/>',
+  search: '<circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/>',
+  apps: '<rect x="3.5" y="3.5" width="7" height="7" rx="1.5"/><rect x="13.5" y="3.5" width="7" height="7" rx="1.5"/><rect x="3.5" y="13.5" width="7" height="7" rx="1.5"/><rect x="13.5" y="13.5" width="7" height="7" rx="1.5"/>',
+  library: '<path d="M12 7v14M3 18a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1h5a4 4 0 0 1 4 4 4 4 0 0 1 4-4h5a1 1 0 0 1 1 1v13a1 1 0 0 1-1 1h-6a3 3 0 0 0-3 3 3 3 0 0 0-3-3z"/>',
+  store: '<path d="M16 10a4 4 0 0 1-8 0"/><path d="M3.1 6h17.8"/><path d="M3.4 5.5a2 2 0 0 0-.4 1.2V20a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6.7a2 2 0 0 0-.4-1.2l-2-2.7A2 2 0 0 0 17 2H7a2 2 0 0 0-1.6.8z"/>',
+  theater: '<rect x="2" y="3" width="20" height="14" rx="2"/><path d="M12 17v4M8 21h8M10 7.5v5l4-2.5z"/>',
+  templates: '<rect x="3" y="3" width="18" height="18" rx="2"/><path d="M3 9h18M9 21V9"/>',
+  plugins: '<rect x="14" y="3" width="7" height="7" rx="1"/><path d="M10 21V8a1 1 0 0 0-1-1H4a1 1 0 0 0-1 1v12a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-5a1 1 0 0 0-1-1H3"/>',
+};
+const GRIP = '<svg class="grip" viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="6" r="1"/><circle cx="15" cy="6" r="1"/><circle cx="9" cy="12" r="1"/><circle cx="15" cy="12" r="1"/><circle cx="9" cy="18" r="1"/><circle cx="15" cy="18" r="1"/></svg>';
+const ITEMS = { home: "Home", search: "Search", apps: "Apps", library: "Library", store: "App Store", theater: "Theater", templates: "Templates", plugins: "Plugins" };
+// Home always stays in the sidebar, as Foundry keeps it: it can move, never hide. The rest are the visitor's to arrange.
+const ALWAYS = ["home"];
+const DEFAULT = { order: ["home", "store", "search", "apps", "library", "theater", "templates", "plugins"], hidden: ["search", "apps", "library", "theater", "templates", "plugins"] };
+const KEY = "holo.sidebar.v3";
+function load() {
+  try {
+    const saved = JSON.parse(localStorage.getItem(KEY));
+    if (!saved) return structuredClone(DEFAULT);
+    const known = (list) => (Array.isArray(list) ? list.filter((id) => id in ITEMS) : []);
+    return { order: [...new Set([...known(saved.order), ...DEFAULT.order])], hidden: known(saved.hidden).filter((id) => !ALWAYS.includes(id)) };
+  } catch { return structuredClone(DEFAULT); }
+}
+let layout = load();
+let current = "home";
+let fromSidebar = false;
+const save = () => localStorage.setItem(KEY, JSON.stringify(layout));
+const svg = (id) => `<svg viewBox="0 0 24 24" aria-hidden="true">${ICON[id]}</svg>`;
+const shown = () => layout.order.filter((id) => !layout.hidden.includes(id));
+function say(text) { $("announce").textContent = ""; requestAnimationFrame(() => { $("announce").textContent = text; }); }
+function draw() {
+  $("items").innerHTML = shown().map((id) =>
+    `<li data-id="${id}"><button class="row" title="${ITEMS[id]}"${id === current ? ' aria-current="page"' : ""}>${svg(id)}<span class="label">${ITEMS[id]}</span>${GRIP}</button></li>`).join("");
+}
+
+// Going somewhere. Home and App Store are real here; the others stand in with their name.
+function go(id, replay) {
+  if (!replay) visit({ id });
+  current = id; closeMenu(); draw();
+  if (id === "store") return openStore();
+  fromSidebar = false;
+  space.hidden = true; space.removeAttribute("src"); $("home").hidden = false;
+  $("home").querySelector("h1").innerHTML = id === "home" ? "Build your ideas with <em>Prism</em>" : ITEMS[id];
+  $("where").textContent = ITEMS[id]; $("shield").setAttribute("hidden", "");
+  setAddress(null);
+}
+
+// Drag. A press becomes a drag after 4 px of movement (or 200 ms of holding, on touch), so a click is still a click.
+// The lifted item follows the pointer; as it passes another item's middle, that item slides into the space it left,
+// so the list always shows where it will land. Letting go settles it there; Escape puts it back where it was.
+let drag = null;
+$("items").addEventListener("pointerdown", (event) => {
+  const li = event.target.closest("li");
+  if (!li || event.button !== 0) return;
+  drag = { li, id: li.dataset.id, pointer: event.pointerId, y0: event.clientY, y: event.clientY, started: false, from: [...$("items").children].indexOf(li), touch: event.pointerType === "touch" };
+  if (drag.touch) drag.timer = setTimeout(() => begin(), 200);
+});
+function begin() {
+  if (!drag || drag.started) return;
+  clearTimeout(drag.timer);
+  drag.started = true;
+  drag.li.setPointerCapture?.(drag.pointer);
+  drag.li.classList.add("lifted");
+  document.body.classList.add("dragging");
+  drag.slot = drag.li.getBoundingClientRect().top;
+  drag.grab = drag.y - drag.slot;
+  navigator.vibrate?.(8);
+}
+function follow() {
+  const list = $("items");
+  const others = [...list.children].filter((el) => el !== drag.li);
+  let index = others.findIndex((el) => { const r = el.getBoundingClientRect(); return drag.y < r.top + r.height / 2; });
+  if (index < 0) index = others.length;
+  if (index !== [...list.children].indexOf(drag.li)) {
+    const before = new Map(others.map((el) => [el, el.getBoundingClientRect().top]));
+    list.insertBefore(drag.li, others[index] ?? null);
+    for (const el of others) {
+      const dy = before.get(el) - el.getBoundingClientRect().top;
+      if (dy) el.animate([{ transform: `translateY(${dy}px)` }, { transform: "translateY(0)" }], { duration: 180, easing: "cubic-bezier(.2,.8,.2,1)" });
+    }
+  }
+  drag.li.style.transform = "";
+  const slot = drag.li.getBoundingClientRect().top;
+  drag.li.style.transform = `translateY(${drag.y - drag.grab - slot}px)`;
+}
+addEventListener("pointermove", (event) => {
+  if (!drag || event.pointerId !== drag.pointer) return;
+  drag.y = event.clientY;
+  if (!drag.started) {
+    if (Math.abs(drag.y - drag.y0) < 4) return;
+    if (drag.touch) { clearTimeout(drag.timer); drag = null; return; } // a moving finger before the hold is a scroll
+    begin();
+  }
+  event.preventDefault();
+  follow();
+}, { passive: false });
+function finish(cancel) {
+  if (!drag) return;
+  const d = drag; drag = null; clearTimeout(d.timer);
+  if (!d.started) return;
+  const list = $("items");
+  if (cancel) {
+    const others = [...list.children].filter((el) => el !== d.li);
+    list.insertBefore(d.li, others[d.from] ?? null);
+  }
+  d.li.style.transform = "";
+  const slot = d.li.getBoundingClientRect().top;
+  const from = d.y - d.grab - slot;
+  d.li.animate([{ transform: `translateY(${from}px)` }, { transform: "translateY(0)" }], { duration: 180, easing: "cubic-bezier(.2,.8,.2,1)" })
+    .finished.then(() => { d.li.classList.remove("lifted"); });
+  document.body.classList.remove("dragging");
+  // The release is not a click on the item it ends on.
+  // A release that ends off the item makes no click, so the guard lasts only this turn of the event loop.
+  const swallow = (e) => { e.stopPropagation(); e.preventDefault(); };
+  addEventListener("click", swallow, { capture: true, once: true });
+  setTimeout(() => removeEventListener("click", swallow, true), 0);
+  const at = [...list.children].indexOf(d.li) + 1;
+  if (!cancel && at - 1 !== d.from) commit(`${ITEMS[d.id]} moved to position ${at} of ${list.children.length}`);
+  else say(`${ITEMS[d.id]} stays at position ${at}`);
+}
+addEventListener("pointerup", (event) => { if (drag && event.pointerId === drag.pointer) finish(false); });
+addEventListener("pointercancel", () => finish(true));
+addEventListener("keydown", (event) => { if (event.key === "Escape") { if (drag?.started) finish(true); else closeMenu(); } });
+// What the list now shows is the order kept; items tucked under More keep their places among the rest.
+function commit(message) {
+  const now = [...$("items").children].map((li) => li.dataset.id);
+  let i = 0;
+  layout.order = layout.order.map((id) => (layout.hidden.includes(id) ? id : now[i++]));
+  save(); say(message);
+}
+$("items").addEventListener("click", (event) => { const li = event.target.closest("li"); if (li) go(li.dataset.id); });
+// The keyboard: Alt with an arrow moves the focused item one place, and focus stays on it.
+$("items").addEventListener("keydown", (event) => {
+  const li = event.target.closest("li");
+  if (!li || !event.altKey || !["ArrowUp", "ArrowDown"].includes(event.key)) return;
+  event.preventDefault();
+  const up = event.key === "ArrowUp";
+  const sib = up ? li.previousElementSibling : li.nextElementSibling;
+  if (!sib) return say(`${ITEMS[li.dataset.id]} is already ${up ? "first" : "last"}`);
+  const others = [...$("items").children].filter((el) => el !== li);
+  const before = new Map(others.map((el) => [el, el.getBoundingClientRect().top]));
+  $("items").insertBefore(li, up ? sib : sib.nextElementSibling);
+  for (const el of others) {
+    const dy = before.get(el) - el.getBoundingClientRect().top;
+    if (dy) el.animate([{ transform: `translateY(${dy}px)` }, { transform: "translateY(0)" }], { duration: 180, easing: "cubic-bezier(.2,.8,.2,1)" });
+  }
+  li.querySelector("button").focus();
+  commit(`${ITEMS[li.dataset.id]} moved to position ${[...$("items").children].indexOf(li) + 1} of ${$("items").children.length}`);
+});
+
+// More: the items tucked away, to open, then Edit sidebar: a checkbox for each item, and Reset.
+function menu() {
+  const tucked = layout.order.filter((id) => layout.hidden.includes(id));
+  return (tucked.length ? tucked.map((id) => `<button role="menuitem" data-go="${id}">${svg(id)}${ITEMS[id]}</button>`).join("") + "<hr>" : "") +
+    '<p class="head">Edit sidebar</p><p class="hint">Drag items in the sidebar to reorder.</p>' +
+    layout.order.map((id) => `<label role="menuitemcheckbox">${svg(id)}${ITEMS[id]}<input type="checkbox" data-show="${id}"${layout.hidden.includes(id) ? "" : " checked"}${ALWAYS.includes(id) ? " disabled" : ""}></label>`).join("") +
+    '<hr><button role="menuitem" class="quiet" data-reset>Reset to default</button>';
+}
+function openMenu() { $("more-menu").innerHTML = menu(); $("more-menu").hidden = false; $("more").setAttribute("aria-expanded", "true"); }
+function closeMenu() { $("more-menu").hidden = true; $("more").setAttribute("aria-expanded", "false"); }
+$("more").onclick = () => ($("more-menu").hidden ? openMenu() : closeMenu());
+$("more-menu").addEventListener("click", (event) => {
+  const to = event.target.closest("[data-go]");
+  if (to) return go(to.dataset.go);
+  if (event.target.closest("[data-reset]")) { layout = structuredClone(DEFAULT); save(); draw(); openMenu(); say("The sidebar is back to its default"); }
+});
+$("more-menu").addEventListener("change", (event) => {
+  const id = event.target.dataset.show;
+  if (!id) return;
+  layout.hidden = event.target.checked ? layout.hidden.filter((h) => h !== id) : [...layout.hidden, id];
+  save(); draw(); openMenu(); say(`${ITEMS[id]} ${event.target.checked ? "shown in the sidebar" : "moved under More"}`);
+});
+addEventListener("pointerdown", (event) => { if (!event.target.closest(".more-wrap")) closeMenu(); });
+
+// Each app gets a fresh holospace: addresses that differ only after # would not load the page again, so the frame is
+// emptied first and the new app opens in a new document.
+let spaceUrl = null;
+function loadSpace(url) {
+  spaceUrl = url;
+  space.src = "about:blank";
+  setTimeout(() => { space.src = url; }, 0);
+}
+async function openStore() {
+  fromSidebar = true;
+  // The store's current address, as its published page names it: never a stored one, since it is rebuilt hourly.
+  // ?store=<label> opens the store's local build instead, served beside the shell as preview-store.holo.
+  const local = /^[0-9a-f]{64}$/.exec(new URLSearchParams(location.search).get("store") ?? "")?.[0];
+  const page = local ? null : await fetch("https://uor-foundation.github.io/prism-app-store/").then((r) => r.text());
+  const hash = local
+    ? new URLSearchParams({ app: `blake3:${local}`, holo: "http://127.0.0.1:4330/preview-store.holo" })
+    : new URLSearchParams(new URL(/url=([^"]+)"/.exec(page)[1]).hash.slice(1));
+  hash.set("embed", "1");
+  $("home").hidden = true; space.hidden = false;
+  // The App Store is where apps are found, so its bar is the search: no address of its own is shown.
+  $("where").textContent = "App Store";
+  setAddress(null);
+  loadSpace(`${SHELL}#${hash}`);
+}
+
+// Any app the Prism index lists, in this window: named by its holo's SHA-256 and where it is published, as the
+// index names it and the frame's address bar opens it. The holospace takes it only if its bytes are that name.
+const LISTED = (globalThis.catalog?.apps ?? []).filter((a) => a.total > 0 && a.passed === a.total && a.holo?.sha256 && a.holo?.url);
+function openApp(app, replay) {
+  if (!replay) visit({ app });
+  fromSidebar = false; current = null; closeMenu(); draw();
+  $("home").hidden = true; space.hidden = false;
+  $("where").textContent = app.name; $("shield").setAttribute("class", "shield wait");
+  setAddress(app.address, app.live);
+  loadSpace(`${SHELL}#${new URLSearchParams({ app: `sha256:${app.holo.sha256}`, holo: app.holo.url, embed: "1" })}`);
+}
+
+// The address bar. At rest it shows holo:// and the app's name, as the frame does; on focus it is a field that finds
+// apps by name, maker, address or purpose. Arrow keys choose, Enter opens, Escape puts it back as it was.
+let shownAt = { slug: null, link: null };
+function setAddress(slug, link) {
+  shownAt = { slug, link };
+  $("addr-shown").innerHTML = slug ? `<span class="scheme">holo://</span><span class="host">${slug}</span>` : "";
+  $("omnibox").value = slug ? `holo://${slug}` : "";
+  // An app in its holospace shows its address and the verdict's shield; anywhere else the bar is the search.
+  $("share").hidden = !slug; $("find").toggleAttribute("hidden", !!slug); $("shield").toggleAttribute("hidden", !slug);
+  closeSuggest();
+}
+const hueOf = (fp) => parseInt(fp.slice(0, 4), 16) % 360;
+const initials = (name) => { const w = name.match(/\p{L}+/gu) ?? ["?"]; return (w.length > 1 ? w[0][0] + w[1][0] : w[0].slice(0, 2)).toUpperCase(); };
+let picks = [], pick = 0;
+function suggest() {
+  const q = $("omnibox").value.trim().replace(/^holo:\/\//i, "").toLowerCase();
+  picks = (q ? LISTED.filter((a) => [a.name, a.owner, a.address, a.purpose].some((f) => String(f).toLowerCase().includes(q))) : LISTED).slice(0, 7);
+  pick = 0;
+  $("suggest").innerHTML = picks.length
+    ? picks.map((a, i) => `<li role="option" id="pick-${i}" data-i="${i}" aria-selected="${i === 0}"><span class="tile" style="background:linear-gradient(145deg,hsl(${hueOf(a.fingerprint)} 50% 55%),hsl(${(hueOf(a.fingerprint) + 22) % 360} 55% 38%))">${initials(a.name)}</span><span class="t"><span class="n">${a.name}</span><span class="s">${a.purpose.split(/(?<=\.)\s/)[0]}</span></span><span class="k">holo://${a.address}</span></li>`).join("")
+    : `<li class="none">No Prism app matches "${q}"</li>`;
+  $("suggest").hidden = false; $("omnibox").setAttribute("aria-expanded", "true");
+  $("omnibox").setAttribute("aria-activedescendant", picks.length ? "pick-0" : "");
+}
+function closeSuggest() { $("suggest").hidden = true; $("omnibox").setAttribute("aria-expanded", "false"); }
+function choose(i) {
+  pick = i;
+  for (const li of $("suggest").querySelectorAll("[data-i]")) li.setAttribute("aria-selected", String(+li.dataset.i === i));
+  $("omnibox").setAttribute("aria-activedescendant", `pick-${i}`);
+  $(`pick-${i}`)?.scrollIntoView({ block: "nearest" });
+}
+$("omnibox").addEventListener("focus", () => { $("addr").classList.add("editing"); $("omnibox").select(); suggest(); });
+$("omnibox").addEventListener("blur", () => setTimeout(() => { $("addr").classList.remove("editing"); closeSuggest(); $("omnibox").value = shownAt.slug ? `holo://${shownAt.slug}` : ""; }, 120));
+$("omnibox").addEventListener("input", suggest);
+$("omnibox").addEventListener("keydown", (event) => {
+  if (event.key === "ArrowDown" && picks.length) { event.preventDefault(); choose((pick + 1) % picks.length); }
+  else if (event.key === "ArrowUp" && picks.length) { event.preventDefault(); choose((pick - 1 + picks.length) % picks.length); }
+  else if (event.key === "Escape") { event.preventDefault(); $("omnibox").blur(); }
+});
+$("addr").addEventListener("submit", (event) => { event.preventDefault(); if (picks[pick]) { openApp(picks[pick]); $("omnibox").blur(); } });
+$("suggest").addEventListener("pointerdown", (event) => { const li = event.target.closest("[data-i]"); if (li) { event.preventDefault(); openApp(picks[+li.dataset.i]); $("omnibox").blur(); } });
+$("share").onclick = async () => {
+  try { await navigator.clipboard.writeText(shownAt.link); } catch { return; }
+  $("copied").hidden = false; setTimeout(() => { $("copied").hidden = true; }, 1400);
+};
+addEventListener("keydown", (event) => { if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "l") { event.preventDefault(); $("omnibox").focus(); } });
+window.addEventListener("message", (event) => {
+  if (event.source !== space.contentWindow) return;
+  if (event.data?.holospaceAsks === "theme") tellTheme();
+  const report = event.data?.holospace;
+  if (report) {
+    // An app opened from the sidebar keeps the sidebar's name for it (App Store); any other is named as it says.
+    if (report.name && !fromSidebar) $("where").textContent = report.name;
+    $("shield").setAttribute("class", `shield ${report.verdict}`);
+    $("shield").setAttribute("aria-label", report.label);
+  }
+});
+// The look: light, dark, immersive in turn, as Foundry's sun button offers. The holospace is told each change.
+const LOOKS = ["immersive", "dark", "light"];
+const look = () => LOOKS.find((l) => document.documentElement.classList.contains(l));
+function tellTheme() { space.contentWindow?.postMessage({ holospaceHostTheme: look() }, "*"); }
+$("look").onclick = () => {
+  const next = LOOKS[(LOOKS.indexOf(look()) + 1) % LOOKS.length];
+  document.documentElement.classList.remove(...LOOKS); document.documentElement.classList.add(next);
+  $("look").title = `Appearance: ${next}`; tellTheme();
+};
+$("toggle").onclick = () => { document.body.classList.toggle("rail"); closeMenu(); };
+
+// History, as a browser keeps it: each place visited in this window, and back through them (Alt+Right still goes forward).
+let trail = [], at = -1;
+function visit(entry) { trail = trail.slice(0, at + 1); trail.push(entry); at = trail.length - 1; arrows(); }
+function arrows() { $("back").disabled = at <= 0; }
+function step(by) {
+  const to = at + by;
+  if (to < 0 || to >= trail.length) return;
+  at = to; arrows();
+  const e = trail[at];
+  e.app ? openApp(e.app, true) : go(e.id, true);
+}
+$("back").onclick = () => step(-1);
+// Reload opens the current app again, in a fresh holospace; at Home there is nothing to load, so it only turns.
+$("reload").onclick = () => {
+  $("reload").classList.remove("spin"); void $("reload").offsetWidth; $("reload").classList.add("spin");
+  if (!space.hidden && spaceUrl) loadSpace(spaceUrl);
+};
+$("full").onclick = () => (document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen?.());
+addEventListener("keydown", (event) => {
+  if (event.altKey && event.key === "ArrowLeft") { event.preventDefault(); step(-1); }
+  else if (event.altKey && event.key === "ArrowRight") { event.preventDefault(); step(1); }
+});
+visit({ id: "home" });
+draw();
+</script>
+</body>
+</html>

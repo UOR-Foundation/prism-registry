@@ -1,0 +1,19 @@
+# Build output.
+**/.prism/
+**/.lexlean/
+**/.lake/
+
+# Editor and OS noise.
+.DS_Store
+*.swp
+*~
+.idea/
+.vscode/
+
+# What prism-code records about the last check and build, per machine.
+**/session.json
+
+# Covers are captured by tools/covers.mjs and published beside the store (prism-registry's store job), not kept
+# in the repository.
+covers/
+node_modules/

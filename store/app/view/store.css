@@ -1,0 +1,55 @@
+/* The store's own proportions, written in the system's tokens. Foundry's Home steps by the golden ratio, so the store
+   does too: every space below is a Fibonacci number of pixels (8, 13, 21, 34, 55, 89, 144, 233), each about 1.618
+   times the last, made exactly from the system's 4 px step. Body text stays the system's 14 on 20, as Foundry's
+   sidebar; only titles are larger. The page takes the whole width the window gives it, with a gutter that grows. */
+:root {
+  --f8: calc(var(--space-1) * 2);
+  --f13: calc(var(--space-1) * 3.25);
+  --f21: calc(var(--space-1) * 5.25);
+  --f34: calc(var(--space-1) * 8.5);
+  --f55: calc(var(--space-1) * 13.75);
+  --f89: calc(var(--space-1) * 22.25);
+  --f144: calc(var(--space-1) * 36);
+  --f233: calc(var(--space-1) * 58.25);
+  --f377: calc(var(--space-1) * 94.25);
+  --gutter: var(--f21);
+}
+@media (min-width: 48rem) { :root { --gutter: var(--f34); } }
+@media (min-width: 80rem) { :root { --gutter: var(--f55); } }
+@media (min-width: 120rem) { :root { --gutter: var(--f89); } }
+
+/* The page: no column cap, the gutter on both sides, sections a golden step apart. */
+#main { max-width: none; margin-inline: 0; padding-inline: var(--gutter); padding-block: var(--f34) var(--f89); gap: var(--f34); }
+#view { gap: var(--f55); }
+
+/* Titles: 34 px on a phone up to 55 px on a wide window, as Foundry's headline. Section headings one step down, 21. */
+[data-store=title] { font-size: var(--f34); line-height: 1.1; }
+@media (min-width: 80rem) { [data-store=title] { font-size: var(--f55); } }
+[data-store=heading] { font-size: var(--f21); line-height: 1.3; }
+[data-store=name] { font-size: var(--f21); line-height: 1.3; }
+[data-store=feature-name] { font-size: var(--f21); line-height: 1.2; }
+@media (min-width: 64rem) { [data-store=feature-name] { font-size: var(--f34); } }
+@media (min-width: 120rem) { [data-store=feature-name] { font-size: var(--f55); } }
+
+/* The feature grows with the window and never outgrows it: 16 by 9, but no taller than the golden share of the
+   screen (its height over 1.618), so the stories under it stay in view. */
+[data-store=cover] { max-height: calc(100dvh / 1.618); }
+[data-store=panel] { padding: var(--f21); gap: var(--f21); }
+@media (min-width: 64rem) { [data-store=panel] { padding: var(--f34); } }
+@media (min-width: 120rem) { [data-store=panel] { padding: var(--f55); } }
+
+/* The stories: one row of covers that fills the width. One column on a phone and two on a tablet, each showing
+   four; from 1280 px one row of up to four, five from 1920 and six from 2400, a column per story shown, so a store
+   with fewer apps still fills the row. */
+[data-store=stories] { display: grid; gap: var(--f34) var(--f21); grid-template-columns: minmax(0, 1fr); }
+[data-store=stories] > :nth-child(n+5) { display: none; }
+@media (min-width: 48rem) { [data-store=stories] { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (min-width: 80rem) { [data-store=stories] { grid-template-columns: none; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); } }
+@media (min-width: 120rem) { [data-store=stories] > :nth-child(5) { display: grid; } }
+@media (min-width: 150rem) { [data-store=stories] > :nth-child(6) { display: grid; } }
+
+/* Every app: as many columns as fit at 377 px or more, so a wider window shows more apps side by side. */
+[data-store=rows] { display: grid; gap: var(--f21) var(--f34); grid-template-columns: repeat(auto-fill, minmax(min(100%, var(--f377)), 1fr)); }
+
+/* An app's page: its facts and text keep a readable measure while the preview takes the width. */
+[data-store=measure] { max-width: var(--size-3xl); }

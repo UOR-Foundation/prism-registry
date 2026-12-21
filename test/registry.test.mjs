@@ -1,5 +1,5 @@
 // End to end on two local OCI layouts standing in for two independent nodes. Needs the network (GitHub's API and
-// a clone) and Node 22. PRISM_TEST_REPO picks the app built from source (default humuhumu33/Casino).
+// a clone) and Node 22. PRISM_TEST_REPO picks the app built from source (default trinityinvestor/Casino).
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { mkdtemp, readdir, rm, writeFile } from 'node:fs/promises';
@@ -9,7 +9,7 @@ import { parseMirror } from '../src/mirror.mjs';
 import { runIndexer } from '../src/indexer.mjs';
 import { readRegistry, storeView } from '../src/reader.mjs';
 
-const REPO = process.env.PRISM_TEST_REPO ?? 'humuhumu33/Casino';
+const REPO = process.env.PRISM_TEST_REPO ?? 'trinityinvestor/Casino';
 const token = process.env.GITHUB_TOKEN ?? null;
 const root = await mkdtemp(join(tmpdir(), 'prism-registry-test-'));
 const a = parseMirror(`dir://${root.replaceAll('\\', '/')}/a`);
@@ -62,12 +62,17 @@ test('a corrupted mirror is refused by its digest, and the reader answers from t
 });
 
 test('a fork is listed for its upstream, and dropped once the upstream is listed itself', async () => {
-  const fork = { fork: REPO, branch: 'main', upstream: 'UOR-Foundation/prism-app-store' };
+  const fork = { fork: REPO, branch: 'main', upstream: 'UOR-Foundation/prism-registry' };
   const alone = await runIndexer({ mirrors: [], token, include: [], only: true, forks: [fork], dryRun: true });
   assert.equal(alone.index.apps.length, 1, JSON.stringify(alone.rejected));
-  assert.equal(alone.index.apps[0].upstream, 'https://github.com/UOR-Foundation/prism-app-store');
-  const both = await runIndexer({ mirrors: [], token, include: ['UOR-Foundation/prism-app-store'], only: true, forks: [fork], dryRun: true });
-  assert.deepEqual(both.index.apps.map((a) => a.repository.toLowerCase()), ['https://github.com/uor-foundation/prism-app-store']);
+  assert.equal(alone.index.apps[0].upstream, 'https://github.com/UOR-Foundation/prism-registry');
+  const both = await runIndexer({ mirrors: [], token, include: ['UOR-Foundation/prism-registry'], only: true, forks: [fork], dryRun: true });
+  // The registry hosts multiple apps. Its kernel must build from source and displace the fork.
+  assert.ok(both.index.apps.some((app) => app.path === 'apps/uor-foundation/prism-registry/kernel' && app.origin.kind === 'source'), JSON.stringify(both.rejected));
+  for (const app of both.index.apps) {
+    assert.equal(app.repository.toLowerCase(), 'https://github.com/uor-foundation/prism-registry');
+    assert.equal(app.upstream, undefined);
+  }
 });
 
 test('the site goes on serving the snapshots its kernel keeps: intact ones, eight at most, so a kept pointer never names a missing one', async () => {
