@@ -6,7 +6,7 @@ import { createHash } from 'node:crypto';
 import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { addressOfPage, carryStore, checkPages, earlierHolos, HOLOS_KEPT, layOutStore, redirectPage, restoreCovers } from '../src/store.mjs';
+import { addressOfPage, carryStore, checkPages, earlierHolos, HOLOS_KEPT, layOutLegacy, layOutStore, redirectPage, restoreCovers } from '../src/store.mjs';
 import { blake3Hex } from '../src/util.mjs';
 
 const SITE = 'https://example.github.io/prism-registry/store';
@@ -131,4 +131,18 @@ test('an unchanged store is carried file by file, and a changed index, source or
   const covers = join(root, 'restored');
   assert.equal(await restoreCovers({ siteUrl: SITE, dir: covers, get: served(map) }), 1);
   assert.equal(await readFile(join(covers, `${'d'.repeat(64)}.jpg`), 'utf8'), 'jpeg');
+});
+
+test('the old address\'s last site sends visitors to the new one and keeps serving the holo its page named', async () => {
+  const map = new Map([
+    [`${LEGACY}/`, enc.encode(redirectPage(hexOf('legacy'), LEGACY))],
+    [`${LEGACY}/holo/${hexOf('legacy')}.holo`, holoOf('legacy')],
+    [`${LEGACY}/index.txt`, enc.encode('7'.repeat(64))],
+  ]);
+  const out = join(root, 'legacy');
+  assert.deepEqual(await layOutLegacy({ out, to: `${SITE}/`, legacy: LEGACY, get: served(map) }), [hexOf('legacy')]);
+  assert.match(await readFile(join(out, 'index.html'), 'utf8'), new RegExp(`url=${SITE}/`));
+  assert.equal(blake3Hex(await readFile(join(out, 'holo', `${hexOf('legacy')}.holo`))), hexOf('legacy'));
+  map.set(`${LEGACY}/holo/${hexOf('legacy')}.holo`, holoOf('swapped'));
+  await assert.rejects(layOutLegacy({ out: join(root, 'legacy2'), to: `${SITE}/`, legacy: LEGACY, get: served(map) }), /serves no holo/);
 });

@@ -31,6 +31,27 @@ export function redirectPage(hex, site) {
   return `<!doctype html><meta charset="utf-8"><title>Prism App Store</title><meta http-equiv="refresh" content="0;url=${to}"><link rel="canonical" href="${to}"><p><a href="${to}">Open the Prism App Store</a></p>\n`;
 }
 
+/**
+ * The store's old address (UOR-Foundation/prism-app-store's Pages site), laid out for its last deploy: a page that
+ * sends a visitor to the store's new address, and every holo the old site served, each checked against its address,
+ * so a page cached before the move still finds its bytes. Returns the addresses kept.
+ */
+export async function layOutLegacy({ out, to, legacy, get = fetched }) {
+  if (!/^https:\/\/[^\s"'<>]+$/.test(to ?? '')) throw new Error('name the store\'s new address');
+  const kept = await earlierHolos([legacy], { get });
+  if (!kept.length) throw new Error(`${legacy} serves no holo its page names: nothing to carry`);
+  await mkdir(join(out, 'holo'), { recursive: true });
+  for (const { hex, bytes } of kept) await writeFile(join(out, 'holo', `${hex}.holo`), bytes);
+  await writeFile(join(out, 'holo', 'history.json'), `${JSON.stringify(kept.map((k) => k.hex), null, 2)}\n`);
+  const index = await get(`${legacy.replace(/\/+$/, '')}/index.txt`);
+  if (index) await writeFile(join(out, 'index.txt'), index);
+  const page = `<!doctype html><meta charset="utf-8"><title>Prism App Store has moved</title><meta http-equiv="refresh" content="0;url=${to}"><link rel="canonical" href="${to}"><p>The Prism App Store has moved to <a href="${to}">${to}</a>.</p>\n`;
+  await writeFile(join(out, 'index.html'), page);
+  await writeFile(join(out, '404.html'), page);
+  await writeFile(join(out, '.nojekyll'), '');
+  return kept.map((k) => k.hex);
+}
+
 /** The holo address a store page (this one or the store's legacy one) redirects to, or null. */
 export function addressOfPage(html) {
   return /app=blake3(?::|%3A)([0-9a-f]{64})/.exec(String(html ?? ''))?.[1] ?? null;

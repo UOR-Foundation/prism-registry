@@ -14,6 +14,8 @@
 //   prism-registry store-site --out <dir> --site <url> --build <report.json> --index <sha256> --source <tree>
 //                        [--from <dir>] [--covers <dir>] [--carry <url>]...   lays out a store the job has built
 //   prism-registry pages-check <dir>       checks the whole Pages artifact before it is deployed
+//   prism-registry store-legacy --out <dir> --site <new url> --carry <old url>
+//                        the old store address's last site: a redirect to the new one, and every holo it served
 //
 // The same index run in three steps, for three jobs that do not share a runner (the scheduled workflow):
 //   prism-registry discover [--include ...] [--owner ...] [--only] [--no-seeds] --out candidates.json
@@ -33,7 +35,7 @@ import { buildBatch, discoverCandidates, previousIndex, publishBatch, runIndexer
 import { checkBatch, readBatch, readCandidates, writeBatch, writeCandidates } from '../src/batch.mjs';
 import { readRegistry, storeView } from '../src/reader.mjs';
 import { writeSite } from '../src/site.mjs';
-import { carryStore, checkPages, earlierHolos, layOutStore, restoreCovers } from '../src/store.mjs';
+import { carryStore, checkPages, earlierHolos, layOutLegacy, layOutStore, restoreCovers } from '../src/store.mjs';
 import { fromSource } from '../src/acquire.mjs';
 import { verifyHolo } from '../src/verify.mjs';
 import { fetchWithin } from '../src/util.mjs';
@@ -172,10 +174,13 @@ if (command === 'index') {
   const earlier = await earlierHolos([values.site, ...(values.carry ?? [])]);
   const laid = await layOutStore({ out: values.out, site: values.from ?? 'store/app/.prism/site', address: summary?.address, index: values.index, source: values.source, siteUrl: values.site, earlier, covers: values.covers ?? null });
   process.stdout.write(`${JSON.stringify(laid, null, 2)}\n`);
+} else if (command === 'store-legacy') {
+  if (!values.out || !values.site || values.carry?.length !== 1) throw new Error('store-legacy needs --out, --site and one --carry');
+  process.stdout.write(`${JSON.stringify({ kept: await layOutLegacy({ out: values.out, to: values.site, legacy: values.carry[0] }) }, null, 2)}\n`);
 } else if (command === 'pages-check') {
   if (!target) throw new Error('name the Pages artifact folder');
   process.stdout.write(`${JSON.stringify(await checkPages(target), null, 2)}\n`);
 } else {
-  console.error('usage: prism-registry index|discover|build|publish|read|site|check|store-carry|store-covers|store-site|pages-check  (see the top of bin/prism-registry.mjs)');
+  console.error('usage: prism-registry index|discover|build|publish|read|site|check|store-carry|store-covers|store-site|store-legacy|pages-check  (see the top of bin/prism-registry.mjs)');
   process.exit(64);
 }
