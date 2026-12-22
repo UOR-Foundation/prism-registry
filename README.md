@@ -182,11 +182,10 @@ index = false
 
 ## Repositories folded in
 
-These repositories now live in folders here, with their history, as part of the organization consolidation in
-[UOR-Foundation/RHA-temp#3](https://github.com/UOR-Foundation/RHA-temp/issues/3).
+Use the local folder for current work. The archive preserves the original repository at the time of migration.
 
-| Folder | Came from | Source commit | Notes |
+| Current folder | Archived source | Source commit | Notes |
 | --- | --- | --- | --- |
-| [`kappa-distribution/`](kappa-distribution/) | [UOR-Foundation/kappa-distribution](https://github.com/UOR-Foundation/kappa-distribution) | `4cb244dde08d` | A distribution scaffold with no code yet. It keeps its own MIT licence file. Its workflow under `kappa-distribution/.github/` doesn't run from a subfolder. |
-| [`holo-search/`](holo-search/) | [UOR-Foundation/holo-search](https://github.com/UOR-Foundation/holo-search) | `271fa77cfd03` | The holo-search Prism app (search over registry listings). Same MIT OR Apache-2.0 licence as this repository. Its PrismPM build, deploy and Pages workflows under `holo-search/.github/` don't run from a subfolder yet; see the fold pull request. |
-| [`store/`](store/) | [UOR-Foundation/prism-app-store](https://github.com/UOR-Foundation/prism-app-store) | `07a64b452d07` | The Prism App Store, a Prism app. Its MIT and Apache-2.0 licence files come with it. Its two workflows are replaced by the `store` job in `index.yml` and by `store.yml`. |
+| [`kappa-distribution/`](kappa-distribution/) | [kappa-distribution](https://github.com/The-UOR-Foundation-Archive/kappa-distribution) | `4cb244dde08d` | A distribution scaffold with no code yet. It keeps its own MIT licence file. Its workflow under `kappa-distribution/.github/` doesn't run from a subfolder. |
+| [`holo-search/`](holo-search/) | [holo-search](https://github.com/The-UOR-Foundation-Archive/holo-search) | `271fa77cfd03` | The holo-search Prism app (search over registry listings). Same MIT OR Apache-2.0 licence as this repository. Its PrismPM build, deploy and Pages workflows under `holo-search/.github/` don't run from a subfolder yet; see the fold pull request. |
+| [`store/`](store/) | [prism-app-store](https://github.com/The-UOR-Foundation-Archive/prism-app-store) | `07a64b452d07` | The Prism App Store, a Prism app. Its MIT and Apache-2.0 licence files come with it. Its two workflows are replaced by the `store` job in `index.yml` and by `store.yml`. |
