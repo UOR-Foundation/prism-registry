@@ -146,9 +146,10 @@ On every index run the `store` job:
 4. checks the whole artifact (`pages-check`): the pointer, snapshot and canonical index, every holo against its
    name, the store written from this very index, and every store file against its manifest.
 
-The store's old address, <https://uor-foundation.github.io/prism-app-store/>, is served by the archived
-UOR-Foundation/prism-app-store until its last deploy is replaced by a redirect to the new address (see the fold
-pull request). Inside this registry the store is discovered from `store/` like the kernel is from `kernel/`
+The store's old address, <https://uor-foundation.github.io/prism-app-store/>, redirects to the address above. Its
+source repository moved to the archive organization and no longer serves that address, so the redirect page is
+kept in [uor-foundation.github.io](https://github.com/UOR-Foundation/uor-foundation.github.io/tree/main/prism-app-store).
+Inside this registry the store is discovered from `store/` like the kernel is from `kernel/`
 (`apps/uor-foundation/prism-registry/store`); the name `uor-foundation/prism-registry` stays with the kernel,
 which comes first in the index.
 
@@ -189,3 +190,4 @@ Use the local folder for current work. The archive preserves the original reposi
 | [`kappa-distribution/`](kappa-distribution/) | [kappa-distribution](https://github.com/The-UOR-Foundation-Archive/kappa-distribution) | `4cb244dde08d` | A distribution scaffold with no code yet. It keeps its own MIT licence file. Its workflow under `kappa-distribution/.github/` doesn't run from a subfolder. |
 | [`holo-search/`](holo-search/) | [holo-search](https://github.com/The-UOR-Foundation-Archive/holo-search) | `271fa77cfd03` | The holo-search Prism app (search over registry listings). Same MIT OR Apache-2.0 licence as this repository. Its PrismPM build, deploy and Pages workflows under `holo-search/.github/` don't run from a subfolder yet; see the fold pull request. |
 | [`store/`](store/) | [prism-app-store](https://github.com/The-UOR-Foundation-Archive/prism-app-store) | `07a64b452d07` | The Prism App Store, a Prism app. Its MIT and Apache-2.0 licence files come with it. Its two workflows are replaced by the `store` job in `index.yml` and by `store.yml`. |
+| [`kappa/`](kappa/) | [kappa-registry](https://github.com/The-UOR-Foundation-Archive/kappa-registry) | `7661b6e8fcaa` | The Kappa node source, imported with its history. Its workflow under `kappa/.github/` doesn't run from a subfolder; `test.yml` builds the node from this folder. |
