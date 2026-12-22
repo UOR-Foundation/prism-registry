@@ -146,9 +146,10 @@ On every index run the `store` job:
 4. checks the whole artifact (`pages-check`): the pointer, snapshot and canonical index, every holo against its
    name, the store written from this very index, and every store file against its manifest.
 
-The store's old address, <https://uor-foundation.github.io/prism-app-store/>, is served by the archived
-UOR-Foundation/prism-app-store until its last deploy is replaced by a redirect to the new address (see the fold
-pull request). Inside this registry the store is discovered from `store/` like the kernel is from `kernel/`
+The store's old address, <https://uor-foundation.github.io/prism-app-store/>, redirects to the address above. Its
+source repository moved to the archive organization and no longer serves that address, so the redirect page is
+kept in [uor-foundation.github.io](https://github.com/UOR-Foundation/uor-foundation.github.io/tree/main/prism-app-store).
+Inside this registry the store is discovered from `store/` like the kernel is from `kernel/`
 (`apps/uor-foundation/prism-registry/store`); the name `uor-foundation/prism-registry` stays with the kernel,
 which comes first in the index.
 
