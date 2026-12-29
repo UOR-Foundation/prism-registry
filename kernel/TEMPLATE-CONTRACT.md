@@ -32,7 +32,8 @@ the R1 to R6 gates; it does not require editing the universal policy.
 
 ## The app's name
 
-The starter app in `app/` is named `template`. `prism-code init <name>`, for a
+In the template, the starter app in `app/` is named `template`; this kernel's
+is `prism-registry-kernel`. `prism-code init <name>`, for a
 name of lower case letters, digits and `-` starting with a letter, writes it
 under that name by replacing, in `app/lexlean.toml`, `app/lakefile.toml`,
 `app/lake-manifest.json`, `app/prismpm.toml` and `app/src/App.lex.tex` only:

@@ -1,5 +1,7 @@
 # Security policy
 
+This folder is part of prism-registry, whose [security policy](../SECURITY.md) applies; report vulnerabilities as it says. The entries below record what is set for this folder alone.
+
 ## Reporting vulnerabilities
 The private vulnerability reporting channel is NOT_ESTABLISHED.
 Do not publish sensitive vulnerability details in an issue.

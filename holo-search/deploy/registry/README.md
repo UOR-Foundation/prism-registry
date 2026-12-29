@@ -5,7 +5,7 @@ address, at `https://registry.uor.foundation`. An app's bytes stay where its
 repository publishes them (its GitHub Pages site); kappa holds its address.
 Holo Search and every app's address bar read the index downstream.
 
-kappa itself is the hub's ([kappa-registry](https://github.com/UOR-Foundation/kappa-registry),
+kappa itself is the hub's (source in [`kappa/`](../../../kappa/),
 `hub-kappa`, in `/root/hub` on the VPS). This folder adds, on the same
 Docker network:
 
@@ -39,7 +39,7 @@ Docker network:
 ## The index from the Prism registry
 
 Set `INDEX_UPSTREAM` (see `.env.example`), and the gateway serves `/index/`
-from [UOR-Foundation/prism-registry](https://github.com/UOR-Foundation/prism-registry).
+from the [Prism Registry](../../../README.md) this folder now sits in.
 That registry finds every app made with `npx prism-code@latest init` on GitHub
 (nothing to add to the app), rebuilds it from source, verifies it, replays
 every example, and addresses it by BLAKE3. Every reader of

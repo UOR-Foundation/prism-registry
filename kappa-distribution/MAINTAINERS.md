@@ -1,6 +1,6 @@
 # Maintainer and contributor evidence
 
-**Repository:** `UOR-Foundation/kappa-distribution`  
+**Repository:** `UOR-Foundation/kappa-distribution`, folded into [prism-registry](../README.md) and [archived](https://github.com/The-UOR-Foundation-Archive/kappa-distribution). See the [repository's maintainer record](../MAINTAINERS.md).  
 **Snapshot:** 2026-11-23  
 **Status:** Evidence record, not an appointment or permission grant.
 
@@ -25,7 +25,7 @@ Submitted-only PR authors (not accepted contributors on this evidence):
 Source: [Foundation's public role-evidence snapshot](https://github.com/UOR-Foundation/.github/blob/main/governance/reports/2026-11-23-public-maintainer-role-evidence.json).
 
 These are bounded observations, not a full direct-commit or review census.
-Repository README currently identifies this project as a scaffold, not a released distribution.
+This folder's README currently identifies this project as a scaffold, not a released distribution.
 
 ## Identity and role control
 

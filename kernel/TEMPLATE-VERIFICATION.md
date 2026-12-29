@@ -1,5 +1,10 @@
 # Template repository verification
 
+This record came with the template the kernel was started from. It describes
+the template's starter app and its one claim, `APP-01`, not the kernel, whose
+claims are `REG-01` to `REG-05` in [CONFORMANCE.md](CONFORMANCE.md). It records
+no planted defect for the kernel's own claims.
+
 This repository instantiates the universal verification policy in
 `VERIFICATION.md` for the template itself, which is a Prism application: the
 starter app in `app/`, which every new app begins as. One command is its whole
