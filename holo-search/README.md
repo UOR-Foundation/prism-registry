@@ -13,7 +13,9 @@
 
 Search and run self-verifying Prism apps by their address.
 
-**Live:** https://uor-foundation.github.io/holo-search/
+The source now lives in [UOR-Foundation/prism-registry](https://github.com/UOR-Foundation/prism-registry) under `holo-search/`. Run the commands below from `holo-search/`.
+
+**Live:** https://the-uor-foundation-archive.github.io/holo-search/ (served from the [archived repository](https://github.com/The-UOR-Foundation-Archive/holo-search), not from this folder; https://uor-foundation.github.io/holo-search/ redirects there)
 
 Type an app's name, or paste its address: a `sha256` digest (or an 8+ digit
 prefix), a `blake3:` holo fingerprint, an IPFS CID, or a shared link. Holo
@@ -28,7 +30,7 @@ site, from disk, offline, or as a message attachment.
 
 ## Try
 
-Open the [hosted prototype](https://uor-foundation.github.io/holo-search/),
+Open the [hosted prototype](https://the-uor-foundation-archive.github.io/holo-search/),
 then paste a known address below. The intended outcome is an address and
 acceptance-vector verdict before the application opens. The deliberately
 tampered Calculator is a negative example, not a successful launch.
@@ -93,9 +95,11 @@ node bootstrap/holo-page.mjs --check    # fail unless they are current
 ```
 
 `python -I bootstrap/og.py` redraws `site/og.png`, the social card, from
-`site/app.json`; `node bootstrap/frame-sync.mjs --pin <commit>` takes newer
-template files. To test against a frame not yet published, run
-`node frame/publish.mjs <dir>` in a template checkout, serve `<dir>` with
+`site/app.json`; `node bootstrap/frame-sync.mjs --pin <commit>` takes the
+template files at another commit. The template removed its frame source on
+2026-11-22, so `<commit>` must be older than that. To test against a frame not
+yet published, run `node frame/publish.mjs <dir>` in a template checkout at the
+commit `frame.lock` names, serve `<dir>` with
 `Access-Control-Allow-Origin: *`, and build with
 `HOLO_FRAME_HOST=<that URL> node bootstrap/holo-page.mjs`; `--check` then
 fails until the page is rebuilt without it.
@@ -104,12 +108,14 @@ fails until the page is rebuilt without it.
 
 A working prototype. The model and local proof results described above are
 recorded evidence; current public attestation and live browser behavior need
-separate verification. The repository now selects an immutable PrismPM 0.3.0
+separate verification. The project selects an immutable PrismPM 0.3.0
 development SDK candidate in [`prismpm.lock`](prismpm.lock). The superseded
 universal Template policy lock has been retired; repository governance is
 explained in [GOVERNANCE.md](GOVERNANCE.md). Its acceptance entrypoint
 is `just vv` inside that SDK, as defined in [`Justfile`](Justfile) and
-[VERIFICATION.md](VERIFICATION.md). Passing the repository gate does not by
+[VERIFICATION.md](VERIFICATION.md). The workflows that ran it on GitHub are
+under `holo-search/.github/` and don't run from a subfolder, so no hosted check
+runs this gate now. Passing the gate does not by
 itself establish production release, live browser acceptance, or proof of
 all application behavior.
 

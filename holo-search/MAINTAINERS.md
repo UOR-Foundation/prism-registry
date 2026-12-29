@@ -1,6 +1,6 @@
 # Maintainer and contributor evidence
 
-**Repository:** `UOR-Foundation/holo-search`  
+**Repository:** `UOR-Foundation/holo-search`, folded into [prism-registry](../README.md) and [archived](https://github.com/The-UOR-Foundation-Archive/holo-search). See the [repository's maintainer record](../MAINTAINERS.md).  
 **Observed classification:** Tier 2 implementation, active  
 **Evidence date:** 2026-11-24  
 **Status:** Contribution evidence only. This file grants no authority.
@@ -10,7 +10,7 @@
 - Foundation policy: [Governance framework][governance].
 - Accountable organization Owner identity: **NOT_VERIFIED** in this record.
 - Repository Maintainer appointment and scope: **NOT_ESTABLISHED**.
-- Existing `.github/CODEOWNERS`: [@afflom](https://github.com/afflom).
+- Existing `.github/CODEOWNERS`: [@afflom](https://github.com/afflom). GitHub doesn't read it from this folder.
 - CODEOWNERS and GitHub permissions do not establish an Owner or
   accepted Maintainer appointment without source-bound authorization.
 

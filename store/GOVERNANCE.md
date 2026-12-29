@@ -1,5 +1,7 @@
 # Repository governance
 
+This folder is part of prism-registry, whose [governance](../GOVERNANCE.md) and [maintainer record](../MAINTAINERS.md) apply. The entries below record what is set for this folder alone.
+
 ## Roles
 The accountable owner and maintainer decision authority are NOT_ESTABLISHED.
 

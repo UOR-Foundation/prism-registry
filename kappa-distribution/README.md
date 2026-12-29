@@ -2,7 +2,7 @@
 
 # Kappa Distribution
 
-[![Repository baseline](https://github.com/UOR-Foundation/kappa-distribution/actions/workflows/repository-baseline.yml/badge.svg?branch=main)](https://github.com/UOR-Foundation/kappa-distribution/actions/workflows/repository-baseline.yml)
+This scaffold now lives in [UOR-Foundation/prism-registry](https://github.com/UOR-Foundation/prism-registry) under `kappa-distribution/`. The original repository is [archived](https://github.com/The-UOR-Foundation-Archive/kappa-distribution).
 
 **Status: repository scaffold only.** A distribution component needs a defined way to package and deliver artifacts before users can rely on it. Kappa Distribution is the prospective project for that work; no distribution implementation, package manifest, release artifacts, or executable product tests are established.
 
@@ -28,13 +28,13 @@ The repository name identifies a prospective distribution component. Its behavio
 - [VERIFICATION.md](VERIFICATION.md): structural hygiene and current qualification boundaries.
 - [LICENSE](LICENSE): existing MIT license.
 
-The repository baseline workflow checks committed documentation and changed whitespace. It does not execute product tests or establish product acceptance.
+The `repository-baseline.yml` workflow under `.github/` came with the original repository. It checked committed documentation and changed whitespace, and doesn't run from a subfolder. No workflow checks this folder now.
 
 ## First action
 
-1. Review the [repository tree](https://github.com/UOR-Foundation/kappa-distribution).
+1. Review the [folder](https://github.com/UOR-Foundation/prism-registry/tree/main/kappa-distribution).
 2. Read the [architecture register](docs/README.md) and [verification boundaries](VERIFICATION.md).
-3. Review [open issues](https://github.com/UOR-Foundation/kappa-distribution/issues) before proposing implementation scope.
+3. Review [open issues](https://github.com/UOR-Foundation/prism-registry/issues) before proposing implementation scope.
 
 A successful first pass identifies what is present, what is missing, and where to propose the first implementable distribution capability. No installation is necessary. A runnable quick start requires an implemented interface and actual test evidence.
 

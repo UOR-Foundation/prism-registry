@@ -15,7 +15,7 @@ This store now lives in [UOR-Foundation/prism-registry](https://github.com/UOR-F
 
 The store consumes registry-reported example counts and star counts. Its model decides admission and order for supplied records; upstream discovery, editorial exclusions, featured placement, and explicitly unverified external games are distinct from that model decision. It does not independently verify every app or guarantee complete discovery.
 
-The repository was initialized with the historical Prism starter. See [Prism Code](https://github.com/UOR-Foundation/prism-code) for current tooling and [the neutral Foundation Template](https://github.com/UOR-Foundation/template) for common governance; the existing project's locks remain binding until a qualified migration.
+The repository was initialized with the historical Prism starter. See [`prism-code`](https://www.npmjs.com/package/prism-code), built from [prismpm](https://github.com/UOR-Foundation/prismpm/tree/main/sdk/npm/prism-code), for current tooling and [the neutral Foundation Template](https://github.com/UOR-Foundation/template) for common governance; the existing project's locks remain binding until a qualified migration.
 
 **Start here:** inspect [the listing rule](app/src/Contract.lex.tex) and compare `admit 000028 000028` (expected `listed`) with `admit 000019 000022` (expected `hidden`). Both are registered acceptance examples; the native qualification run described below replayed the full vector suite. This is model evidence, not a live browser test.
 
@@ -83,7 +83,7 @@ npx -y prism-code@0.11.3 build
 npx -y prism-code@0.11.3 verify
 ```
 
-Expected first success: all three commands succeed, with 8 model theorems proved and 21 acceptance vectors replayed. The [non-publishing qualification run](https://github.com/UOR-Foundation/prism-app-store/actions/runs/49346898492) observed this result on the preceding candidate using the same application and pinned CLI. See [verification evidence](TEMPLATE-VERIFICATION.md).
+Expected first success: all three commands succeed, with 8 model theorems proved and 21 acceptance vectors replayed. The [non-publishing qualification run](https://github.com/The-UOR-Foundation-Archive/prism-app-store/actions/runs/49346898492) observed this result on the preceding candidate using the same application and pinned CLI. See [verification evidence](TEMPLATE-VERIFICATION.md).
 
 To explore the local interface, use `npx -y prism-code@0.11.3 run`. This browser interaction has not been exercised in the qualification job. Catalog regeneration (`node tools/catalog.mjs`) is optional and reads the live registry; use a disposable checkout and review any generated changes.
 

@@ -1,6 +1,6 @@
 # Holo Search verification policy
 
-This repository retains its independent product verification under `just vv` in the exact pinned SDK. Governance structure is checked separately in the existing bootstrap job. Product evidence maps features, diagnostics, standards, targets, and planted defects to concrete results.
+This repository retains its independent product verification under `just vv` in the exact pinned SDK. Governance structure was checked separately in the bootstrap job. That workflow, `.github/workflows/bootstrap.yml`, came from the original repository and doesn't run from this folder of prism-registry, so no hosted job runs either check now; statements below about the bootstrap job describe that workflow. Product evidence maps features, diagnostics, standards, targets, and planted defects to concrete results.
 
 | Boundary | Required check |
 | --- | --- |

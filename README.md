@@ -39,7 +39,8 @@ The command uses the pinned package dependencies and requests one candidate, wit
 1. **Found.** The registry finds the app through any of these, and the app needs none of them in particular:
    - GitHub code search for the template's marks: `template.lock` naming `UOR-Foundation/template`, `prism.project`,
      and a `prism.toml` with a `[model]` section. The workflow's own token is enough.
-   - Every public repository of a known owner, checked for the same marks. This needs no token.
+   - Every public repository of a known owner, checked for `prism.project` or `template.lock` at its root. This needs
+     no token.
    - Pages sites serving `app.json` beside `app.holo`.
    - The `prism-app` topic, which lists an app at once.
    - The previous registry at registry.uor.foundation.
@@ -106,9 +107,10 @@ The rest of the configuration comes from the environment:
 | `PRISM_MIRRORS` | Mirrors, comma separated. |
 | `PRISM_MIRROR_TOKENS` | Static bearer tokens for kappa nodes, as JSON from host to token. |
 | `GITHUB_TOKEN` | Used for GitHub's API and `ghcr.io`. |
-| `PRISM_DISCOVERY_TOKEN` | A token that lets code search reach owners the registry has never seen. |
+| `PRISM_DISCOVERY_TOKEN` | Optional. Used for GitHub's API and code search in place of `GITHUB_TOKEN`. |
 
-No token is ever given to a build. The `build` command refuses to run while any of these variables is set.
+No token is ever given to a build. The `build` command refuses to run while any of these token variables is set;
+`PRISM_MIRRORS` holds no token and is allowed.
 
 ## Automation
 
@@ -187,7 +189,7 @@ Use the local folder for current work. The archive preserves the original reposi
 
 | Current folder | Archived source | Source commit | Notes |
 | --- | --- | --- | --- |
-| [`kappa-distribution/`](kappa-distribution/) | [kappa-distribution](https://github.com/The-UOR-Foundation-Archive/kappa-distribution) | `4cb244dde08d` | A distribution scaffold with no code yet. It keeps its own MIT licence file. Its workflow under `kappa-distribution/.github/` doesn't run from a subfolder. |
-| [`holo-search/`](holo-search/) | [holo-search](https://github.com/The-UOR-Foundation-Archive/holo-search) | `271fa77cfd03` | The holo-search Prism app (search over registry listings). Same MIT OR Apache-2.0 licence as this repository. Its PrismPM build, deploy and Pages workflows under `holo-search/.github/` don't run from a subfolder yet; see the fold pull request. |
+| [`kappa-distribution/`](kappa-distribution/) | [kappa-distribution](https://github.com/The-UOR-Foundation-Archive/kappa-distribution) | `4cb244dde08d` | A distribution scaffold with no code yet. It has an MIT licence file. Its workflow under `kappa-distribution/.github/` doesn't run from a subfolder. |
+| [`holo-search/`](holo-search/) | [holo-search](https://github.com/The-UOR-Foundation-Archive/holo-search) | `271fa77cfd03` | The holo-search Prism app (search over registry listings). Its MIT and Apache-2.0 licence files come with it. Its PrismPM build, deploy and Pages workflows under `holo-search/.github/` don't run from a subfolder. |
 | [`store/`](store/) | [prism-app-store](https://github.com/The-UOR-Foundation-Archive/prism-app-store) | `07a64b452d07` | The Prism App Store, a Prism app. Its MIT and Apache-2.0 licence files come with it. Its two workflows are replaced by the `store` job in `index.yml` and by `store.yml`. |
-| [`kappa/`](kappa/) | [kappa-registry](https://github.com/The-UOR-Foundation-Archive/kappa-registry) | `7661b6e8fcaa` | The Kappa node source, imported with its history. Its workflow under `kappa/.github/` doesn't run from a subfolder; `test.yml` builds the node from this folder. |
+| [`kappa/`](kappa/) | [kappa-registry](https://github.com/The-UOR-Foundation-Archive/kappa-registry) | `7661b6e8fcaa` | The Kappa node source, imported with its history. It has an MIT licence file; its `Cargo.toml` and README say MIT OR Apache-2.0. Its workflow under `kappa/.github/` doesn't run from a subfolder; `test.yml` builds the node from this folder. |
