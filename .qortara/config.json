@@ -1,0 +1,10 @@
+{
+  "checks": {
+    "secrets": {
+      "allow": [
+        "wJalrXUtnFEMI/K7MDENG+bPxRfiCYEXAMPLEKEY",
+        "wJalrXUtnFEMI/K7MDENG/bPxRfiCYEXAMPLEKEY"
+      ]
+    }
+  }
+}

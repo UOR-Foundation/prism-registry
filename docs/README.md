@@ -17,3 +17,17 @@ Decentralized Prism application registry. Preserve BLAKE3 identity, untrusted-mi
 - [holo-search](../holo-search): The Holo Search app, folded in from UOR-Foundation/holo-search; no workflow here runs its gate.
 - [kappa-distribution](../kappa-distribution): A distribution scaffold with no code, folded in from UOR-Foundation/kappa-distribution.
 - [Governance](../GOVERNANCE.md), [maintainer evidence](../MAINTAINERS.md), and [verification](../VERIFICATION.md): authority and qualification boundaries.
+
+## Repository implementation boundaries
+
+- [Repository architecture and source boundaries](architecture/repository-boundaries.md).
+
+## Embedded architecture registers
+
+These are existing component entrypoints and retain their own local verification scope. They do not inherit root qualification.
+
+- [holo-search/ARCHITECTURE_INDEX.md](../holo-search/ARCHITECTURE_INDEX.md)
+- [kappa-distribution/ARCHITECTURE_INDEX.md](../kappa-distribution/ARCHITECTURE_INDEX.md)
+- [kappa/ARCHITECTURE_INDEX.md](../kappa/ARCHITECTURE_INDEX.md)
+- [kernel/ARCHITECTURE_INDEX.md](../kernel/ARCHITECTURE_INDEX.md)
+- [store/ARCHITECTURE_INDEX.md](../store/ARCHITECTURE_INDEX.md)
