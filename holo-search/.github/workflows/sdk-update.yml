@@ -1,0 +1,104 @@
+name: propose product SDK update
+
+on:
+  workflow_dispatch:
+    inputs:
+      action-reference:
+        description: Shared PrismPM action at an exact release commit.
+        required: true
+        type: string
+      sdk-image:
+        description: Signed SDK image selected by immutable manifest digest.
+        required: true
+        type: string
+permissions: {}
+
+jobs:
+  proposal:
+    name: generate the proposal without write credentials
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    permissions:
+      contents: read
+    outputs:
+      base: ${{ steps.base.outputs.sha }}
+    steps:
+      - name: Check out the protected downstream branch without credentials
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+          ref: ${{ github.event.repository.default_branch }}
+      - name: Record the proposal base
+        id: base
+        run: echo "sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+      - name: Render the complete proposal from immutable inputs
+        env:
+          ACTION_REFERENCE: ${{ inputs.action-reference }}
+          SDK_IMAGE: ${{ inputs.sdk-image }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          [[ $SDK_IMAGE =~ ^[a-z0-9.-]+(:[0-9]{1,5})?/[a-z0-9./_-]+@sha256:[0-9a-f]{64}$ ]]
+          [[ $ACTION_REFERENCE =~ ^UOR-Foundation/PrismPM/action@[0-9a-f]{40}$ ]]
+          sh bootstrap/render.sh "$SDK_IMAGE" "$ACTION_REFERENCE" "$(git rev-parse HEAD)"
+          git show HEAD:bootstrap/check-sdk-update-paths.sh | bash
+          docker run --rm \
+            --user "$(id -u):$(id -g)" --network none --cap-drop ALL \
+            --security-opt no-new-privileges --volume "$PWD:/workspace" --workdir /workspace \
+            "$SDK_IMAGE" sh -c 'prismpm lock check && node bootstrap/check-project.mjs'
+          git show HEAD:bootstrap/check-sdk-update-paths.sh | bash
+          git diff --check
+          git diff --binary >.sdk-update.patch
+          test -s .sdk-update.patch
+      - name: Preserve the inert reviewable patch
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: sdk-update-proposal
+          if-no-files-found: error
+          path: .sdk-update.patch
+          retention-days: 1
+
+  open-pull-request:
+    name: open the proposal without executing it
+    needs: proposal
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    environment: template-update
+    permissions:
+      contents: write
+      pull-requests: write
+    steps:
+      - name: Check out the protected default branch without persisted credentials
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+          ref: ${{ github.event.repository.default_branch }}
+      - name: Restore and apply the inert proposal
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          name: sdk-update-proposal
+      - name: Validate and apply the proposed patch without executing it
+        env:
+          EXPECTED_BASE: ${{ needs.proposal.outputs.base }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$EXPECTED_BASE"
+          git apply --check .sdk-update.patch
+          git apply .sdk-update.patch
+          rm .sdk-update.patch
+          git show HEAD:bootstrap/check-sdk-update-paths.sh | bash
+          git diff --check
+      - name: Open the patch as a pull request
+        uses: peter-evans/create-pull-request@c0f553fe549906ede9cf27b5156039d195d2ece0
+        with:
+          branch: automation/product-sdk-update
+          commit-message: "chore: update locked product SDK"
+          delete-branch: true
+          title: "chore: update locked product SDK"
+          body: |
+            Generated from the repository's committed renderer, immutable SDK manifest
+            and PrismPM action commit. Review the product-only patch and require
+            every repository gate before merge.

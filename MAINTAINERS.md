@@ -1,0 +1,3 @@
+# Maintainer and authority evidence
+
+Apply the Foundation's accepted authority process. The default owner is @afflom, under [D16](https://github.com/UOR-Foundation/.github/blob/main/toc/decisions.md) of the Foundation's decision log (2026-12-17), and [.github/CODEOWNERS](.github/CODEOWNERS) requests review from that account. This is a default, not an accepted appointment: no repository-specific owner or maintainer appointment has been independently verified by this alignment. Record authenticated appointments and scopes when established; contribution, tool output and GitHub access alone confer no authority.

@@ -1,0 +1,321 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Preview: Prism App Store</title>
+<!-- Design preview only: Foundry's Immersive look, Apple App Store structure. -->
+<style>
+  /* Foundry's Immersive look (UOR-Foundation/foundry studio/shell brand.css + appearance.css), the Hologram brand
+     kit's tokens: warm near-black, glass panels over the photo, Archivo for titles, Geist for the rest, nothing
+     under 14 px. Spaces are the golden series 8, 13, 21, 34, 55, 89. */
+  @font-face { font-family: Geist; src: url(fonts/Geist-Regular.woff2) format("woff2"); font-weight: 400; }
+  @font-face { font-family: Geist; src: url(fonts/Geist-Medium.woff2) format("woff2"); font-weight: 500; }
+  @font-face { font-family: Geist; src: url(fonts/Geist-SemiBold.woff2) format("woff2"); font-weight: 600; }
+  @font-face { font-family: Archivo; src: url(fonts/Archivo-SemiBold.woff2) format("woff2"); font-weight: 600; }
+  @font-face { font-family: Archivo; src: url(fonts/Archivo-Bold.woff2) format("woff2"); font-weight: 700; }
+  :root {
+    --foreground: #f6f5f4; --muted-foreground: #a6a4a2; --subtle: #767472;
+    --primary: #e7e5e3; --primary-foreground: #1e1c1b; --primary-hover: #ceccca;
+    --sidebar: #1e1c1b; --sidebar-accent: #282624; --accent-pressed: #383735;
+    --card: rgb(30 28 27 / .74); --popover: rgb(30 28 27 / .94); --muted: rgb(40 38 36 / .7);
+    --border: #ffffff1a; --input: #ffffff26; --ring: #757371; --success: #5fd18b;
+    --background-darker: #151312; --radius: 10px;
+    --font-sans: Geist, Inter, sans-serif; --font-display: Archivo, Geist, sans-serif;
+    --tracking-display: -0.03em; --tracking-caps: 0.22em;
+    --s5: 21px; --s8: 34px; --s12: 55px;
+    --glass: blur(24px) saturate(1.2);
+  }
+  * { box-sizing: border-box; margin: 0; }
+  [hidden] { display: none !important; }
+  html, body { height: 100%; }
+  body { background: var(--sidebar); color: var(--foreground); font: 16px/1.5 var(--font-sans); -webkit-font-smoothing: antialiased; overflow: hidden; }
+  button { font: inherit; color: inherit; background: none; border: 0; cursor: pointer; text-align: start; padding: 0; }
+  :focus-visible { outline: 2px solid var(--ring); outline-offset: 2px; }
+
+  /* Layout: the sidebar on the ground, the window inset 8 px on top, right and bottom. */
+  .app { display: grid; grid-template-columns: 233px minmax(0, 1fr); height: 100vh; transition: grid-template-columns .2s ease; }
+  body.rail .app { grid-template-columns: 64px minmax(0, 1fr); }
+  aside { display: flex; flex-direction: column; gap: var(--s5); padding: 13px 8px; min-width: 0; overflow: hidden; }
+  .brand { display: flex; align-items: center; gap: 13px; height: 48px; padding: 0 13px; font: 600 20px/1 var(--font-display); letter-spacing: var(--tracking-display); white-space: nowrap; }
+  .mark { width: 20px; height: 20px; flex: none; }
+  .brand .home { display: grid; place-items: center; color: inherit; border-radius: 8px; }
+  .brand .home:hover { opacity: .8; }
+  nav { display: grid; gap: 4px; }
+  nav button, nav a { display: flex; align-items: center; gap: 13px; height: 40px; padding: 0 13px; border-radius: var(--radius); font-size: 16px; font-weight: 500; color: var(--foreground); white-space: nowrap; text-decoration: none; transition: background-color .14s; }
+  nav svg { width: 20px; height: 20px; flex: none; fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round; }
+  nav button:hover, nav button[aria-current] { background: var(--sidebar-accent); }
+  nav .primary { background: var(--primary); color: var(--primary-foreground); height: 44px; margin-bottom: 8px; }
+  nav .primary:hover { background: var(--primary-hover); }
+  body.rail nav .label, body.rail .brand .label { display: none; }
+  body.rail nav button, body.rail nav a { justify-content: center; padding: 0; width: 48px; height: 48px; margin-inline: auto; }
+  body.rail .brand { justify-content: center; padding: 0; }
+
+  .window { margin: 8px 8px 8px 0; border: 1px solid var(--border); border-radius: 13px; overflow: hidden; display: grid; grid-template-rows: 48px minmax(0, 1fr); min-width: 0;
+            background: url(backdrop.jpg) center / cover no-repeat, var(--background-darker); }
+  .topbar { display: flex; align-items: center; gap: 13px; padding: 0 14px 0 13px; border-bottom: 1px solid var(--border); }
+  .topbar .sep { width: 1px; height: 21px; background: var(--border); }
+  .topbar .where { font-size: 18px; font-weight: 600; flex: 1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .iconbtn { width: 30px; height: 30px; border-radius: 999px; display: grid; place-items: center; color: var(--foreground); }
+  .iconbtn:hover { background: var(--muted); }
+  .iconbtn.round { border: 1px solid var(--border); background: var(--popover); opacity: .85; transition: opacity .15s, transform .15s; }
+  .iconbtn.round:hover { opacity: 1; transform: translateY(1px) scale(1.04); }
+  .iconbtn svg { width: 17px; height: 17px; fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round; }
+  .searchbar { display: none; align-items: center; gap: 8px; border: 1px solid var(--input); background: var(--popover); border-radius: 999px; padding: 4px 13px; width: 300px; color: var(--muted-foreground); }
+  body.searching .searchbar { display: flex; }
+  .searchbar input { all: unset; flex: 1; color: var(--foreground); font-size: 14px; }
+  kbd { font: 500 14px/1 var(--font-sans); border: 1px solid var(--border); border-radius: 6px; padding: 2px 6px; color: var(--muted-foreground); }
+  .scroll { overflow-y: auto; min-height: 0; scrollbar-width: thin; scrollbar-color: #ffffff33 transparent; }
+  main { padding: 0 34px 89px; min-width: 0; display: grid; grid-template-columns: minmax(0, 1fr); align-content: start; gap: var(--s8); }
+  #discover, #page, section { grid-template-columns: minmax(0, 1fr); }
+  .three > *, .rows > * { min-width: 0; }
+
+  /* The stage: Foundry's home headline, the name in the reader's serif italic, one field and three apps. */
+  .stage { min-height: calc(100vh - 16px - 48px - 89px); display: grid; align-content: center; justify-items: center; gap: var(--s5); padding: 34px 0; text-align: center; }
+  .stage h1 { font: 700 clamp(34px, 4.2vw, 55px)/1.06 var(--font-display); letter-spacing: var(--tracking-display); }
+  .stage h1 em { font-family: Georgia, "Times New Roman", serif; font-style: italic; font-weight: 400; font-size: 1.06em; letter-spacing: 0; }
+  .composer { width: min(720px, 100%); display: flex; align-items: center; gap: 13px; padding: 21px; border-radius: 21px; border: 1px solid var(--border); background: var(--popover); backdrop-filter: var(--glass); box-shadow: 0 1px 0 #ffffff14 inset; position: relative; }
+  .composer::after { content: ""; position: absolute; left: 8%; right: 8%; bottom: -1px; height: 1px; background: linear-gradient(90deg, transparent, #fb5661, #f9cf24, #25d05e, #20d0f3, #ae6ff6, transparent); opacity: .7; }
+  .composer svg { width: 20px; height: 20px; flex: none; color: var(--muted-foreground); fill: none; stroke: currentColor; stroke-width: 1.75; }
+  .composer input { all: unset; flex: 1; font-size: 18px; color: var(--foreground); text-align: start; }
+  .composer input::placeholder { color: var(--muted-foreground); }
+  .chips { display: flex; gap: 8px; flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; max-width: 100%; justify-content: safe center; }
+  .chip { flex: none; display: inline-flex; align-items: center; gap: 8px; height: 40px; padding: 0 16px 0 8px; border-radius: 999px; border: 1px solid var(--border); background: rgb(30 28 27 / .7); backdrop-filter: blur(16px); box-shadow: 0 1px 0 #ffffff14 inset; font-weight: 500; transition: transform .14s, background-color .14s; }
+  .chip:hover { background: var(--popover); transform: translateY(-1px); }
+  .chip img { width: 24px; height: 24px; border-radius: 7px; }
+
+  h2 { font: 600 24px/1.2 var(--font-display); letter-spacing: -0.02em; display: flex; align-items: center; gap: 8px; }
+  h2 .chev { color: var(--muted-foreground); font: 400 20px var(--font-sans); }
+  .eyebrow { font-size: 14px; font-weight: 500; letter-spacing: var(--tracking-caps); text-transform: uppercase; color: var(--muted-foreground); }
+
+  /* Panels: Foundry's glass, a hairline edge, 21 px corners for a panel and 13 for an image. */
+  .hero { position: relative; border-radius: 21px; overflow: hidden; aspect-ratio: 16/7; border: 1px solid var(--border); background: var(--card); backdrop-filter: var(--glass); }
+  .slide { position: absolute; inset: 0; opacity: 0; transition: opacity .8s ease; display: grid; grid-template-columns: 2fr 3fr; align-items: center; gap: 34px; padding: 55px; }
+  .slide.on { opacity: 1; }
+  .slide > img { width: 100%; aspect-ratio: 16/9; object-fit: cover; border-radius: 13px; border: 1px solid var(--border); box-shadow: 0 24px 55px #0a0a0a8c; }
+  .slide .copy { display: grid; gap: 13px; align-content: center; }
+  .slide h3 { font: 700 42px/1.04 var(--font-display); letter-spacing: var(--tracking-display); }
+  .slide p { font-size: 18px; color: var(--muted-foreground); }
+  .dots { position: absolute; left: 50%; bottom: 21px; transform: translateX(-50%); display: flex; gap: 8px; padding: 8px 13px; border-radius: 999px; background: var(--popover); border: 1px solid var(--border); }
+  .dots button { width: 8px; height: 8px; border-radius: 99px; background: #ffffff40; }
+  .dots button.on { background: var(--foreground); }
+
+  .three { display: grid; grid-template-columns: repeat(3, 1fr); gap: 21px; }
+  .edit { display: grid; gap: 13px; align-content: start; padding: 13px 13px 21px; border-radius: 21px; border: 1px solid var(--border); background: var(--card); backdrop-filter: var(--glass); transition: transform .14s, background-color .14s; }
+  .edit:hover { background: var(--popover); transform: translateY(-1px); }
+  .edit .art { border-radius: 13px; overflow: hidden; aspect-ratio: 16/9; border: 1px solid var(--border); }
+  .edit .art img { width: 100%; height: 100%; object-fit: cover; display: block; }
+  .edit > :not(.art) { padding-inline: 8px; }
+  .edit .by { font-size: 14px; color: var(--muted-foreground); }
+  .edit h4 { font: 600 20px/1.25 var(--font-display); letter-spacing: -0.02em; }
+  .edit p { color: var(--muted-foreground); display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+
+  section { display: grid; gap: var(--s5); }
+  .rows { display: grid; grid-template-columns: repeat(3, 1fr); column-gap: 34px; row-gap: 8px; padding: 21px 34px; border-radius: 21px; border: 1px solid var(--border); background: var(--card); backdrop-filter: var(--glass); }
+  .row { display: grid; grid-template-columns: 55px 1fr auto; align-items: center; gap: 13px; padding: 8px; margin-inline: -8px; border-radius: 13px; transition: background-color .14s; }
+  .row:hover { background: var(--muted); }
+  .icon { width: 55px; height: 55px; border-radius: 13px; object-fit: cover; display: block; border: 1px solid var(--border); }
+  .row .name { font-size: 16px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .row .sub { font-size: 14px; color: var(--muted-foreground); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .row > button { min-width: 0; display: grid; }
+  .row > button:first-child { display: block; }
+  .pill { display: inline-flex; align-items: center; height: 32px; padding: 0 16px; border-radius: 999px; border: 1px solid var(--border); background: var(--muted); color: var(--foreground); font-weight: 500; font-size: 14px; white-space: nowrap; text-decoration: none; transition: background-color .14s; }
+  .pill:hover { background: var(--accent-pressed); }
+  .pill.solid { background: var(--primary); color: var(--primary-foreground); border-color: transparent; height: 40px; padding: 0 21px; font-size: 16px; }
+  .pill.solid:hover { background: var(--primary-hover); }
+  .count { color: var(--muted-foreground); }
+
+  #discover { display: grid; gap: var(--s12); }
+  #page { display: none; gap: var(--s8); padding-top: 34px; }
+  body.detail #discover { display: none; } body.detail #page { display: grid; }
+  body.searching #page, body.searching .stage { display: none; }
+  body.searching main { padding-top: 34px; }
+  .back { width: 34px; height: 34px; border-radius: 999px; border: 1px solid var(--border); background: var(--popover); display: grid; place-items: center; font-size: 20px; line-height: 1; }
+  .head { display: grid; grid-template-columns: 89px 1fr auto; gap: 21px; align-items: center; }
+  .head .icon { width: 89px; height: 89px; border-radius: 21px; }
+  .head h3 { font: 700 34px/1.1 var(--font-display); letter-spacing: var(--tracking-display); }
+  .head .sub { color: var(--muted-foreground); font-size: 18px; }
+  .head .act { display: flex; align-items: center; gap: 13px; margin-top: 13px; }
+  .share { color: var(--foreground); width: 30px; height: 30px; padding: 6px; border-radius: 999px; border: 1px solid var(--border); background: var(--popover); align-self: start; }
+  .facts { display: grid; grid-template-columns: repeat(5, 1fr); border-radius: 21px; border: 1px solid var(--border); background: var(--card); backdrop-filter: var(--glass); padding: 21px 0; }
+  .fact { text-align: center; display: grid; gap: 4px; border-left: 1px solid var(--border); padding: 0 13px; min-width: 0; }
+  .fact:first-child { border-left: 0; }
+  .fact .l { font-size: 14px; font-weight: 500; letter-spacing: .08em; text-transform: uppercase; color: var(--subtle); }
+  .fact .v { font: 600 24px/1.2 var(--font-display); color: var(--foreground); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .fact .c { font-size: 14px; color: var(--muted-foreground); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .fact a { color: var(--foreground); text-underline-offset: 3px; }
+  .prose { color: var(--muted-foreground); max-width: 68ch; }
+  .promise { border-radius: 13px; border: 1px solid var(--border); background: var(--card); backdrop-filter: var(--glass); padding: 21px; max-width: 68ch; }
+  .shot { border-radius: 13px; overflow: hidden; max-width: 61.8%; border: 1px solid var(--border); }
+  .shot img { width: 100%; display: block; }
+  .verified { color: var(--success); font-size: 14px; font-weight: 500; }
+</style>
+</head>
+<body>
+<div class="app">
+  <aside>
+    <div class="brand"><a href="https://uor-foundation.github.io/foundry/" title="Prism Foundry" aria-label="Prism Foundry" class="home"><svg class="mark" viewBox="0 0 100 100" fill="currentColor"><path d="M50 8 L50 60 L8 86 Z"/><path d="M50 8 L92 86 L50 60 Z" fill-opacity=".6"/><path d="M8 86 L50 60 L92 86 Z" fill-opacity=".3"/></svg></a><span class="label">Prism App Store</span></div>
+    <nav aria-label="Store">
+      <a class="primary" href="https://uor-foundation.github.io/foundry/" target="_blank" rel="noopener" title="New app"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 8v8M8 12h8"/></svg><span class="label">New app</span></a>
+      <button id="nav-discover" aria-current="page" title="Discover"><svg viewBox="0 0 24 24"><path d="M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6h-6v6H4a1 1 0 0 1-1-1z"/></svg><span class="label">Discover</span></button>
+      <button id="nav-search" title="Search"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg><span class="label">Search</span></button>
+      <button id="nav-all" title="All apps"><svg viewBox="0 0 24 24"><rect x="3.5" y="3.5" width="7" height="7" rx="1.5"/><rect x="13.5" y="3.5" width="7" height="7" rx="1.5"/><rect x="3.5" y="13.5" width="7" height="7" rx="1.5"/><rect x="13.5" y="13.5" width="7" height="7" rx="1.5"/></svg><span class="label">All apps</span></button>
+    </nav>
+  </aside>
+  <div class="window">
+  <header class="topbar">
+    <button class="iconbtn" id="toggle" aria-label="Toggle sidebar" title="Toggle sidebar (Ctrl+B)"><svg viewBox="0 0 24 24"><rect x="3.5" y="4.5" width="17" height="15" rx="2"/><path d="M9.5 4.5v15"/></svg></button>
+    <span class="sep"></span>
+    <span class="where" id="where">Discover</span>
+    <label class="searchbar"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg><input id="q" placeholder="Search apps" autocomplete="off"><kbd>/</kbd></label>
+    <button class="iconbtn round" aria-label="Appearance" title="Appearance"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg></button>
+    <button class="iconbtn round" id="full" aria-label="Full screen" title="Full screen"><svg viewBox="0 0 24 24"><path d="M4 9V5a1 1 0 0 1 1-1h4M15 4h4a1 1 0 0 1 1 1v4M20 15v4a1 1 0 0 1-1 1h-4M9 20H5a1 1 0 0 1-1-1v-4"/></svg></button>
+  </header>
+  <div class="scroll" id="scroll">
+  <main>
+    <div id="discover">
+      <div class="stage">
+        <h1>Discover apps built with <em>Prism</em></h1>
+        <label class="composer"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg><input id="ask" placeholder="Search apps, developers or what they do…" autocomplete="off"><kbd>/</kbd></label>
+        <div class="chips" id="chips"></div>
+      </div>
+      <div class="hero" id="hero"></div>
+      <div class="three" id="editorial"></div>
+      <section><h2 id="all-title">All apps <span class="chev">›</span></h2><div class="rows" id="rows"></div></section>
+    </div>
+    <div id="page"></div>
+  </main>
+  </div>
+  </div>
+</div>
+<script src="../app/view/catalog.js"></script>
+<script>
+const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
+const first = (s) => { const t = (String(s).split(/(?<=\.)\s/)[0] || '').trim(); return t.charAt(0).toUpperCase() + t.slice(1); };
+// The preview orders as the model does: stars, then tests, then fingerprint for a tie.
+const apps = catalog.apps.filter((a) => a.total > 0 && a.passed === a.total)
+  .sort((a, b) => b.stars - a.stars || b.total - a.total || (a.fingerprint < b.fingerprint ? -1 : 1));
+// Every app gets a mark of its own. An icon two or more apps share is the template's, not the app's, so it is
+// set aside. The mark is the shell's: a line glyph read from the app's name and first sentence (first rule that
+// matches, as in holospace-shell's frame.mjs), else its initials, on a tile whose hue comes from its fingerprint.
+// Two apps never share a glyph within 40 degrees of hue: the later one turns by the golden angle, 137.5 degrees.
+const GLYPHS = [
+  [/chess|pawn|knight|checkmate/, '<circle cx="12" cy="6.25" r="2.5"/><path d="M9.25 10.25h5.5M10.4 10.25c0 3.1-1.2 5.1-2.4 6.75h8c-1.2-1.65-2.4-3.65-2.4-6.75M6.5 20.25h11M7.25 17h9.5"/>'],
+  [/marathon|runner|training|fitness|race/, '<path d="M3 12h4l2.5-6 4 12 2.5-6H21"/>'],
+  [/ship|deliver|parcel|order/, '<path d="M3.5 7.5 12 3.5l8.5 4v9L12 20.5l-8.5-4z"/><path d="m3.5 7.5 8.5 4 8.5-4M12 11.5v9M7.75 5.5l8.5 4"/>'],
+  [/rsvp|seat|ticket|event|waitlist/, '<path d="M4 7.5a1.5 1.5 0 0 1 1.5-1.5h13A1.5 1.5 0 0 1 20 7.5V10a2 2 0 0 0 0 4v2.5a1.5 1.5 0 0 1-1.5 1.5h-13A1.5 1.5 0 0 1 4 16.5V14a2 2 0 0 0 0-4z"/><path d="M14 6v12" stroke-dasharray="1.5 2"/>'],
+  [/\b(tax|taxpayer|income|budget|finance|ledger|invoice|money|price|cost)\b/, '<path d="M4 20h16M7 16.5v-4.5M12 16.5V7.5M17 16.5V10"/>'],
+  [/luhn|card|payment|iban|bank/, '<rect x="3" y="5.75" width="18" height="12.5" rx="2.25"/><path d="M3 10h18M6.75 14.5h3.5"/>'],
+  [/leap|calendar|\b(date|day|week|month|schedule)\b/, '<rect x="4" y="5" width="16" height="15" rx="2.25"/><path d="M4 9.75h16M8.25 3v4M15.75 3v4M8.25 13.75h.01M12 13.75h.01M15.75 13.75h.01M8.25 17h.01M12 17h.01"/>'],
+  [/communit|govern|vote|\bdao\b|poll|member|people/, '<circle cx="9" cy="8.25" r="3"/><path d="M3.5 19.25c.55-3 2.75-4.75 5.5-4.75s4.95 1.75 5.5 4.75"/><circle cx="16.75" cy="9.25" r="2.25"/><path d="M16.25 14.25c2.25.15 3.85 1.6 4.4 4.25"/>'],
+  [/platform|engineer|operator|infra|server/, '<rect x="4" y="4" width="16" height="6" rx="1.5"/><rect x="4" y="14" width="16" height="6" rx="1.5"/><path d="M7.5 7h.01M7.5 17h.01"/>'],
+  [/legal|\blaw\b|contract|court|justice|policy/, '<path d="M12 4v16M8 20h8M5.5 7h13M5.5 7 3 13.5a2.75 2.75 0 0 0 5 0zM18.5 7 16 13.5a2.75 2.75 0 0 0 5 0z"/>'],
+  [/scroll|seal|mage|hash|crypt|cipher|password|\bkey\b|lock|vault/, '<rect x="5" y="10.5" width="14" height="10" rx="2.25"/><path d="M8.25 10.5V8a3.75 3.75 0 0 1 7.5 0v2.5M12 14.5v2"/>'],
+  [/oversight|verif|proof|trust|secur|auth|sign|guard/, '<path d="M12 3.5 5 6v5.5c0 4.2 2.9 7.55 7 9 4.1-1.45 7-4.8 7-9V6z"/><path d="m9.25 12 2 2 3.75-3.75"/>'],
+  [/fps|shooter|game|play|puzzle|sudoku|dice/, '<rect x="4" y="4" width="16" height="16" rx="3"/><path d="M8.5 8.5h.01M15.5 8.5h.01M12 12h.01M8.5 15.5h.01M15.5 15.5h.01"/>'],
+  [/check|todo|task|list|valid/, '<path d="M9.5 6.5h10M9.5 12h10M9.5 17.5h10"/><path d="m3.75 6.5 1.25 1.25 2.25-2.5M3.75 12l1.25 1.25 2.25-2.5M3.75 17.5 5 18.75l2.25-2.5"/>'],
+  [/decision|decide/, '<path d="M12 21v-7M12 14 6 8M12 14l6-6M6 8V4M18 8V4M4 6l2-2 2 2M16 6l2-2 2 2"/>'],
+];
+// Every icon in today's index is the template's (its URL ends /icons/icon-192.png, the shell's TEMPLATE_ICON),
+// so none is the app's own. The build drops those in tools/catalog.mjs; the preview sets them all aside.
+const ownIcon = () => '';
+const taken = [];
+const marks = new Map();
+for (const a of apps) {
+  if (ownIcon(a)) continue;
+  const said = `${a.name} ${first(a.purpose)}`.toLowerCase();
+  const i = GLYPHS.findIndex(([w]) => w.test(said));
+  const glyph = i < 0 ? 'initials:' + ((a.name.match(/\p{L}+/gu) ?? ['?']).reduce((s, w, j, all) => all.length > 1 ? (j < 2 ? s + w[0] : s) : w.slice(0, 2), '')).toUpperCase() : 'g' + i;
+  let hue = parseInt(a.fingerprint.slice(0, 4), 16) % 360;
+  const near = (h) => taken.some((t) => t.glyph === glyph && Math.min(Math.abs(t.hue - h), 360 - Math.abs(t.hue - h)) < 40);
+  for (let n = 0; n < 8 && near(hue); n++) hue = (hue + 137.5) % 360;
+  taken.push({ glyph, hue });
+  const body = i < 0
+    ? `<text x="32" y="41" text-anchor="middle" font-family="-apple-system,Segoe UI,Inter,sans-serif" font-size="22" font-weight="650" fill="#fff" letter-spacing=".5">${glyph.slice(9)}</text>`
+    : `<g transform="translate(16 16) scale(1.333)" fill="none" stroke="#fff" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">${GLYPHS[i][1]}</g>`;
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><defs><linearGradient id="t" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="hsl(${hue} 52% 56%)"/><stop offset="1" stop-color="hsl(${(hue + 22) % 360} 58% 38%)"/></linearGradient></defs><rect width="64" height="64" fill="url(#t)"/><rect x=".5" y=".5" width="63" height="63" rx="0" fill="none" stroke="rgba(255,255,255,.14)"/>${body}</svg>`;
+  marks.set(a.fingerprint, 'data:image/svg+xml,' + encodeURIComponent(svg));
+}
+const icon = (a, cls = 'icon') => `<img class="${cls}" src="${ownIcon(a) || marks.get(a.fingerprint)}" alt="">`;
+const art = (a) => a.card || a.icon || '';
+const $ = (id) => document.getElementById(id);
+
+const featured = apps.filter((a) => a.card).slice(0, 3);
+$('hero').innerHTML = featured.map((a, i) => `<button class="slide${i ? '' : ' on'}" data-k="${a.fingerprint}"><span class="copy"><span class="eyebrow">Featured</span><h3>${esc(a.name)}</h3><p>${esc(first(a.purpose))}</p></span><img src="${a.card}" alt=""></button>`).join('') +
+  `<div class="dots">${featured.map((_, i) => `<button aria-label="Slide ${i + 1}" class="${i ? '' : 'on'}" data-i="${i}"></button>`).join('')}</div>`;
+let slide = 0, paused = false;
+const show = (i) => { slide = i; document.querySelectorAll('.slide').forEach((s, j) => s.classList.toggle('on', j === i)); document.querySelectorAll('.dots button').forEach((d, j) => d.classList.toggle('on', j === i)); };
+$('hero').onmouseenter = () => (paused = true); $('hero').onmouseleave = () => (paused = false);
+setInterval(() => { if (!paused && !matchMedia('(prefers-reduced-motion: reduce)').matches) show((slide + 1) % featured.length); }, 6000);
+
+const rest = apps.filter((a) => !featured.includes(a));
+$('editorial').innerHTML = rest.filter((a) => a.card).slice(0, 3).map((a) => `<button class="edit" data-k="${a.fingerprint}"><span class="art"><img src="${a.card}" alt=""></span><span class="by">by ${esc(a.owner)}</span><h4>${esc(a.name)}</h4><p>${esc(first(a.purpose))}</p></button>`).join('');
+
+function rows(list) {
+  $('rows').innerHTML = list.map((a) => `<div class="row"><button data-k="${a.fingerprint}">${icon(a)}</button><button data-k="${a.fingerprint}"><span class="name">${esc(a.name)}</span><span class="sub">${esc(first(a.purpose))}</span></button><a class="pill" href="${esc(a.live)}" target="_blank" rel="noopener">Open</a></div>`).join('') || `<p class="count">No app matches.</p>`;
+}
+rows(apps);
+
+function open(a) {
+  const kb = a.holo?.bytes ? Math.max(1, Math.round(a.holo.bytes / 1024)) : '–';
+  $('page').innerHTML = `
+    <button class="back" id="back" aria-label="Back">‹</button>
+    <div class="head">${icon(a)}<div><h3>${esc(a.name)}</h3><p class="sub">${esc(first(a.purpose))}</p><div class="act"><a class="pill solid" href="${esc(a.live)}" target="_blank" rel="noopener">Open</a><span class="verified">✓ Verified</span></div></div>
+      <svg class="share" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M12 3v12M7 8l5-5 5 5M5 12v7a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-7"/></svg></div>
+    <div class="facts">
+      <div class="fact"><span class="l">Stars</span><span class="v">${a.stars}</span><span class="c">on GitHub</span></div>
+      <div class="fact"><span class="l">Tests</span><span class="v">${a.passed}/${a.total}</span><span class="c">pass</span></div>
+      <div class="fact"><span class="l">Developer</span><span class="v">◉</span><span class="c">${esc(a.owner)}</span></div>
+      <div class="fact"><span class="l">Size</span><span class="v">${kb}</span><span class="c">KB</span></div>
+      <div class="fact"><span class="l">Source code</span><span class="v">‹/›</span><span class="c">${a.repository ? `<a href="${esc(a.repository)}" target="_blank" rel="noopener">GitHub</a>` : '–'}</span></div>
+    </div>
+    <section><h2>About</h2><p class="prose">${esc(a.purpose)}</p></section>
+    ${a.proposition ? `<section><h2>Guarantee</h2><div class="promise">${esc(a.proposition)}</div></section>` : ''}
+    ${a.card ? `<section><h2>Preview</h2><div class="shot"><img src="${a.card}" alt=""></div></section>` : ''}`;
+  document.body.classList.add('detail'); $('where').dataset.was = $('where').textContent; $('where').textContent = a.name; $('scroll').scrollTo({ top: 0 });
+  $('back').onclick = close;
+}
+const close = () => { if (!document.body.classList.contains('detail')) return; document.body.classList.remove('detail'); $('where').textContent = $('where').dataset.was; };
+const byKey = new Map(apps.map((a) => [a.fingerprint, a]));
+document.addEventListener('click', (e) => {
+  const d = e.target.closest('.dots button'); if (d) { e.stopPropagation(); return show(+d.dataset.i); }
+  const k = e.target.closest('[data-k]'); if (k && byKey.has(k.dataset.k)) open(byKey.get(k.dataset.k));
+});
+document.addEventListener('keydown', (e) => {
+  if (e.key === 'Escape') close();
+  if (e.key === '/' && document.activeElement !== $('q')) { e.preventDefault(); go('search'); }
+  if (e.key.toLowerCase() === 'b' && (e.ctrlKey || e.metaKey)) { e.preventDefault(); rail(); }
+});
+const scroller = $('scroll');
+const rail = () => { document.body.classList.toggle('rail'); localStorage.setItem('store-rail', document.body.classList.contains('rail') ? '1' : ''); };
+if (localStorage.getItem('store-rail')) document.body.classList.add('rail');
+$('toggle').onclick = rail;
+$('full').onclick = () => (document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen());
+function filter() {
+  const q = $('q').value.trim().toLowerCase();
+  const on = document.body.classList.contains('searching');
+  $('hero').hidden = on; $('editorial').hidden = on;
+  const list = q ? apps.filter((a) => [a.name, a.purpose, a.owner].some((f) => f.toLowerCase().includes(q))) : apps;
+  $('all-title').innerHTML = on && q ? `${list.length} result${list.length === 1 ? '' : 's'}` : 'All apps <span class="chev">›</span>';
+  rows(list);
+}
+function go(where) {
+  close();
+  document.body.classList.toggle('searching', where === 'search');
+  for (const id of ['discover', 'search', 'all']) $('nav-' + id).toggleAttribute('aria-current', id === where);
+  $('where').textContent = { discover: 'Discover', search: 'Search', all: 'All apps' }[where];
+  if (where !== 'search') $('q').value = '';
+  filter();
+  if (where === 'search') $('q').focus();
+  if (where === 'all') $('all-title').scrollIntoView({ behavior: 'smooth' }); else scroller.scrollTo({ top: 0 });
+}
+$('q').oninput = filter;
+// The stage's field and chips: typing there is a search, a chip opens its app.
+$('chips').innerHTML = apps.slice(0, 3).map((a) => `<button class="chip" data-k="${a.fingerprint}">${icon(a, '')}${esc(a.name)}</button>`).join('');
+$('ask').oninput = () => { const v = $('ask').value; $('ask').value = ''; go('search'); $('q').value = v; filter(); };
+$('nav-discover').onclick = () => go('discover');
+$('nav-search').onclick = () => go('search');
+$('nav-all').onclick = () => go('all');
+</script>
+</body>
+</html>

@@ -1,0 +1,284 @@
+\begin{lexlean}{Contract}
+\useglossary{lexlean.std.bool@1.2.0}
+\useglossary{lexlean.std.nat@1.2.0}
+\useglossary{prism.arch@1.0.0}
+\importmodule{Foundation.Bytes}
+\importmodule{Foundation.View.Text.V1.Model}
+\title{Text application model}
+\begin{semanticmodule}
+definition{name: answerHidden, parameters: [], result: Nat, body: 0}
+
+definition{name: answerListed, parameters: [], result: Nat, body: 1}
+
+definition{
+  name: listing,
+  parameters: [passed : Nat, total : Nat],
+  result: Nat,
+  body: (if ((0 <? total) && (passed =? total)) then (answerListed) else (answerHidden))
+}
+
+definition{
+  name: breaksEveryExample,
+  parameters: [passed : Nat, total : Nat],
+  result: Bool,
+  body: (((listing passed total) =? (answerListed)) && (not (passed =? total)))
+}
+
+theorem{
+  name: listed_needs_every_example,
+  parameters: [passed : Nat, total : Nat],
+  statement: ((breaksEveryExample passed total) = false),
+  proof: linear_arithmetic{definitions: [answerHidden, answerListed, breaksEveryExample, listing]},
+  axioms: [Quot.sound, propext]
+}
+
+definition{
+  name: breaksSomeExample,
+  parameters: [passed : Nat, total : Nat],
+  result: Bool,
+  body: (((listing passed total) =? (answerListed)) && (total =? 0))
+}
+
+theorem{
+  name: listed_needs_an_example,
+  parameters: [passed : Nat, total : Nat],
+  statement: ((breaksSomeExample passed total) = false),
+  proof: linear_arithmetic{definitions: [answerHidden, answerListed, breaksSomeExample, listing]},
+  axioms: [Quot.sound, propext]
+}
+
+definition{
+  name: breaksEveryPassListed,
+  parameters: [passed : Nat, total : Nat],
+  result: Bool,
+  body: (((0 <? total) && (passed =? total)) && (not ((listing passed total) =? (answerListed))))
+}
+
+theorem{
+  name: every_pass_is_listed,
+  parameters: [passed : Nat, total : Nat],
+  statement: ((breaksEveryPassListed passed total) = false),
+  proof: linear_arithmetic{definitions: [answerHidden, answerListed, breaksEveryPassListed, listing]},
+  axioms: [Quot.sound, propext]
+}
+
+definition{name: orderTie, parameters: [], result: Nat, body: 0}
+
+definition{name: orderFirst, parameters: [], result: Nat, body: 1}
+
+definition{name: orderSecond, parameters: [], result: Nat, body: 2}
+
+definition{
+  name: order,
+  parameters: [stars : Nat, examples : Nat, otherStars : Nat, otherExamples : Nat],
+  result: Nat,
+  body: (if (otherStars <? stars) then (orderFirst) else (if (stars <? otherStars) then (orderSecond) else (if (otherExamples <? examples) then (orderFirst) else (if (examples <? otherExamples) then (orderSecond) else (orderTie)))))
+}
+
+definition{
+  name: breaksStarsFirst,
+  parameters: [stars : Nat, examples : Nat, otherStars : Nat, otherExamples : Nat],
+  result: Bool,
+  body: ((otherStars <? stars) && (not ((order stars examples otherStars otherExamples) =? (orderFirst))))
+}
+
+theorem{
+  name: more_stars_first,
+  parameters: [stars : Nat, examples : Nat, otherStars : Nat, otherExamples : Nat],
+  statement: ((breaksStarsFirst stars examples otherStars otherExamples) = false),
+  proof: linear_arithmetic{definitions: [breaksStarsFirst, order, orderFirst, orderSecond, orderTie]},
+  axioms: [Quot.sound, propext]
+}
+
+definition{
+  name: breaksExamplesBreakTies,
+  parameters: [stars : Nat, examples : Nat, otherStars : Nat, otherExamples : Nat],
+  result: Bool,
+  body: ((stars =? otherStars) && ((otherExamples <? examples) && (not ((order stars examples otherStars otherExamples) =? (orderFirst)))))
+}
+
+theorem{
+  name: examples_break_star_ties,
+  parameters: [stars : Nat, examples : Nat, otherStars : Nat, otherExamples : Nat],
+  statement: ((breaksExamplesBreakTies stars examples otherStars otherExamples) = false),
+  proof: linear_arithmetic{definitions: [breaksExamplesBreakTies, order, orderFirst, orderSecond, orderTie]},
+  axioms: [Quot.sound, propext]
+}
+
+definition{
+  name: breaksAntisymmetry,
+  parameters: [stars : Nat, examples : Nat, otherStars : Nat, otherExamples : Nat],
+  result: Bool,
+  body: (((order stars examples otherStars otherExamples) =? (orderFirst)) && (not ((order otherStars otherExamples stars examples) =? (orderSecond))))
+}
+
+theorem{
+  name: order_is_antisymmetric,
+  parameters: [stars : Nat, examples : Nat, otherStars : Nat, otherExamples : Nat],
+  statement: ((breaksAntisymmetry stars examples otherStars otherExamples) = false),
+  proof: linear_arithmetic{definitions: [breaksAntisymmetry, order, orderFirst, orderSecond, orderTie]},
+  axioms: [Quot.sound, propext]
+}
+
+definition{
+  name: breaksTieOnlyEqual,
+  parameters: [stars : Nat, examples : Nat, otherStars : Nat, otherExamples : Nat],
+  result: Bool,
+  body: (((order stars examples otherStars otherExamples) =? (orderTie)) && (not ((stars =? otherStars) && (examples =? otherExamples))))
+}
+
+theorem{
+  name: tie_only_for_equal_keys,
+  parameters: [stars : Nat, examples : Nat, otherStars : Nat, otherExamples : Nat],
+  statement: ((breaksTieOnlyEqual stars examples otherStars otherExamples) = false),
+  proof: linear_arithmetic{definitions: [breaksTieOnlyEqual, order, orderFirst, orderSecond, orderTie]},
+  axioms: [Quot.sound, propext]
+}
+
+definition{
+  name: accepts,
+  parameters: [length : Nat],
+  result: Bool,
+  body: ((length =? 19) || (length =? 33))
+}
+
+definition{
+  name: breaksAcceptsOnly,
+  parameters: [length : Nat],
+  result: Bool,
+  body: ((accepts length) && ((not (length =? 19)) && (not (length =? 33))))
+}
+
+theorem{
+  name: accepts_exactly_a_request,
+  parameters: [length : Nat],
+  statement: ((breaksAcceptsOnly length) = false),
+  proof: linear_arithmetic{definitions: [accepts, breaksAcceptsOnly]},
+  axioms: [Quot.sound, propext]
+}
+
+definition{
+  name: codeAt,
+  parameters: [value : Bytes, offset : Nat],
+  result: Nat,
+  body: (match (Foundation.Bytes::byteAt value offset)
+    | Option.none => 0
+    | Option.some byte => (prim to_nat byte : Nat)),
+  axioms: [Quot.sound, propext]
+}
+
+definition{
+  name: isDigit,
+  parameters: [code : Nat],
+  result: Bool,
+  body: ((48 <=? code) && (code <=? 57))
+}
+
+definition{
+  name: digitsFrom,
+  parameters: [value : Bytes, offset : Nat, remaining : Nat],
+  result: Bool,
+  body: (match remaining
+    | Nat.zero => true
+    | Nat.succ rest => ((isDigit (codeAt value offset)) && (digitsFrom value (offset + 1) rest))),
+  axioms: [Quot.sound, propext],
+  recursive_argument: remaining
+}
+
+definition{
+  name: decimalFrom,
+  parameters: [value : Bytes, offset : Nat, remaining : Nat, accumulated : Nat],
+  result: Nat,
+  body: (match remaining
+    | Nat.zero => accumulated
+    | Nat.succ rest => (decimalFrom value (offset + 1) rest ((prim multiply accumulated 10 : Nat) + (prim subtract (codeAt value offset) 48 : Nat)))),
+  axioms: [Quot.sound, propext],
+  recursive_argument: remaining
+}
+
+definition{
+  name: fieldOk,
+  parameters: [value : Bytes, offset : Nat],
+  result: Bool,
+  body: ((digitsFrom value offset 6) && ((codeAt value (offset + 6)) =? 32)),
+  axioms: [Quot.sound, propext]
+}
+
+definition{
+  name: lastFieldOk,
+  parameters: [value : Bytes, offset : Nat],
+  result: Bool,
+  body: (digitsFrom value offset 6),
+  axioms: [Quot.sound, propext]
+}
+
+definition{
+  name: field,
+  parameters: [value : Bytes, offset : Nat],
+  result: Nat,
+  body: (decimalFrom value offset 6 0),
+  axioms: [Quot.sound, propext]
+}
+
+definition{
+  name: saysAdmit,
+  parameters: [value : Bytes],
+  result: Bool,
+  body: (((codeAt value 0) =? 97) && (((codeAt value 1) =? 100) && (((codeAt value 2) =? 109) && (((codeAt value 3) =? 105) && (((codeAt value 4) =? 116) && ((codeAt value 5) =? 32)))))),
+  axioms: [Quot.sound, propext]
+}
+
+definition{
+  name: saysOrder,
+  parameters: [value : Bytes],
+  result: Bool,
+  body: (((codeAt value 0) =? 111) && (((codeAt value 1) =? 114) && (((codeAt value 2) =? 100) && (((codeAt value 3) =? 101) && (((codeAt value 4) =? 114) && ((codeAt value 5) =? 32)))))),
+  axioms: [Quot.sound, propext]
+}
+
+definition{
+  name: admitRequest,
+  parameters: [value : Bytes],
+  result: Bool,
+  body: (((Foundation.Bytes::byteLength value) =? 19) && ((saysAdmit value) && ((fieldOk value 6) && (lastFieldOk value 13)))),
+  axioms: [Quot.sound, propext]
+}
+
+definition{
+  name: orderRequest,
+  parameters: [value : Bytes],
+  result: Bool,
+  body: (((Foundation.Bytes::byteLength value) =? 33) && ((saysOrder value) && ((fieldOk value 6) && ((fieldOk value 13) && ((fieldOk value 20) && (lastFieldOk value 27)))))),
+  axioms: [Quot.sound, propext]
+}
+
+definition{
+  name: admitText,
+  parameters: [answer : Nat],
+  result: Bytes,
+  body: (if (answer =? (answerListed)) then (prim utf8_encode "listed" : Bytes) else (prim utf8_encode "hidden" : Bytes))
+}
+
+definition{
+  name: orderText,
+  parameters: [answer : Nat],
+  result: Bytes,
+  body: (if (answer =? (orderFirst)) then (prim utf8_encode "first" : Bytes) else (if (answer =? (orderSecond)) then (prim utf8_encode "second" : Bytes) else (prim utf8_encode "tie" : Bytes)))
+}
+
+definition{
+  name: dispatch,
+  parameters: [value : Bytes],
+  result: Bytes,
+  body: (if (accepts (Foundation.Bytes::byteLength value)) then (if (admitRequest value) then (admitText (listing (field value 6) (field value 13))) else (if (orderRequest value) then (orderText (order (field value 6) (field value 13) (field value 20) (field value 27))) else (prim utf8_encode "invalid request" : Bytes))) else (prim utf8_encode "invalid request" : Bytes)),
+  axioms: [Quot.sound, propext]
+}
+
+definition{
+  name: application,
+  parameters: [],
+  result: Foundation.View.Text.V1.Model::TextApplication,
+  body: (record Foundation.View.Text.V1.Model::TextApplication {profile := "prismpm/text-application/1", name := "Prism App Store", cargoName := "prism-app-store", cargoVersion := "0.1.0", cargoDescription := "Every Prism app that verifies, listed only when all its examples pass and ordered by a rule Lean proves.", cargoRepository := "https://github.com/UOR-Foundation/prism-app-store", cargoHomepage := "https://uor-foundation.github.io/prism-app-store/", libraryRoots := (cons "PrismTemplateContract.Contract.dispatch" (nil String)), acceptanceVectors := (cons (record Foundation.View.Text.V1.Model::AcceptanceVector {request := (prim utf8_encode "admit 000028 000028" : Bytes), response := (prim utf8_encode "listed" : Bytes)}) (cons (record Foundation.View.Text.V1.Model::AcceptanceVector {request := (prim utf8_encode "admit 000181 000181" : Bytes), response := (prim utf8_encode "listed" : Bytes)}) (cons (record Foundation.View.Text.V1.Model::AcceptanceVector {request := (prim utf8_encode "admit 000019 000022" : Bytes), response := (prim utf8_encode "hidden" : Bytes)}) (cons (record Foundation.View.Text.V1.Model::AcceptanceVector {request := (prim utf8_encode "admit 000000 000000" : Bytes), response := (prim utf8_encode "hidden" : Bytes)}) (cons (record Foundation.View.Text.V1.Model::AcceptanceVector {request := (prim utf8_encode "admit 000009 000008" : Bytes), response := (prim utf8_encode "hidden" : Bytes)}) (cons (record Foundation.View.Text.V1.Model::AcceptanceVector {request := (prim utf8_encode "admit 000001 000001" : Bytes), response := (prim utf8_encode "listed" : Bytes)}) (cons (record Foundation.View.Text.V1.Model::AcceptanceVector {request := (prim utf8_encode "order 000002 000028 000001 000181" : Bytes), response := (prim utf8_encode "first" : Bytes)}) (cons (record Foundation.View.Text.V1.Model::AcceptanceVector {request := (prim utf8_encode "order 000000 000014 000002 000028" : Bytes), response := (prim utf8_encode "second" : Bytes)}) (cons (record Foundation.View.Text.V1.Model::AcceptanceVector {request := (prim utf8_encode "order 000001 000024 000001 000012" : Bytes), response := (prim utf8_encode "first" : Bytes)}) (cons (record Foundation.View.Text.V1.Model::AcceptanceVector {request := (prim utf8_encode "order 000000 000012 000000 000062" : Bytes), response := (prim utf8_encode "second" : Bytes)}) (cons (record Foundation.View.Text.V1.Model::AcceptanceVector {request := (prim utf8_encode "order 000000 000020 000000 000020" : Bytes), response := (prim utf8_encode "tie" : Bytes)}) (cons (record Foundation.View.Text.V1.Model::AcceptanceVector {request := (prim utf8_encode "order 999999 000001 000000 999999" : Bytes), response := (prim utf8_encode "first" : Bytes)}) (cons (record Foundation.View.Text.V1.Model::AcceptanceVector {request := (prim utf8_encode "order 000001 000000 000001 000001" : Bytes), response := (prim utf8_encode "second" : Bytes)}) (cons (record Foundation.View.Text.V1.Model::AcceptanceVector {request := (prim utf8_encode "" : Bytes), response := (prim utf8_encode "invalid request" : Bytes)}) (cons (record Foundation.View.Text.V1.Model::AcceptanceVector {request := (prim utf8_encode "admit 28 28" : Bytes), response := (prim utf8_encode "invalid request" : Bytes)}) (cons (record Foundation.View.Text.V1.Model::AcceptanceVector {request := (prim utf8_encode "admit 0000a8 000028" : Bytes), response := (prim utf8_encode "invalid request" : Bytes)}) (cons (record Foundation.View.Text.V1.Model::AcceptanceVector {request := (prim utf8_encode "admit 000028-000028" : Bytes), response := (prim utf8_encode "invalid request" : Bytes)}) (cons (record Foundation.View.Text.V1.Model::AcceptanceVector {request := (prim utf8_encode "admit 000028 000028 " : Bytes), response := (prim utf8_encode "invalid request" : Bytes)}) (cons (record Foundation.View.Text.V1.Model::AcceptanceVector {request := (prim utf8_encode "rank! 000028 000028" : Bytes), response := (prim utf8_encode "invalid request" : Bytes)}) (cons (record Foundation.View.Text.V1.Model::AcceptanceVector {request := (prim utf8_encode "order 000001 000002 000003 00000x" : Bytes), response := (prim utf8_encode "invalid request" : Bytes)}) (cons (record Foundation.View.Text.V1.Model::AcceptanceVector {request := (prim utf8_encode "admit 000001 000002 000003 000004" : Bytes), response := (prim utf8_encode "invalid request" : Bytes)}) (nil Foundation.View.Text.V1.Model::AcceptanceVector)))))))))))))))))))))), entryRoot := "PrismTemplateContract.Contract.dispatch", coreContract := "hologram:guest/core-wasm@1", requestMaximum := (64 : UInt32), responseMaximum := (32 : UInt32), guestAllocationMaximum := (128 : UInt32), capabilitiesEmpty := true, fatArchive := true, primaryLayer := (0 : UInt8), viewLayer := (1 : UInt8), view := (record Foundation.View.Text.V1.Model::TextView {title := "Prism App Store", heading := "Prism App Store", inputLabel := "Request", submitLabel := "Ask", outputLabel := "Answer", inputError := "Invalid request", responseError := "Invalid response"})})
+}
+\end{semanticmodule}
+\end{lexlean}

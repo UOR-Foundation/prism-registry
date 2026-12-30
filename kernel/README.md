@@ -1,21 +1,22 @@
-# UOR Prism template
+# Prism Registry kernel
 
-The starting point for every Prism application: a repository whose every claim
-is registered, specified as a scenario, and proved by Lean's kernel, all
+The registry's own decisions, written as a Prism application: which earlier
+index snapshots the site keeps, and which app a name resolves to. The registry
+builds this folder and asks it ([`src/kernel.mjs`](../src/kernel.mjs)). Every
+claim is registered, specified as a scenario, and proved by Lean's kernel, all
 checked by one command that runs in its own process.
 
+From `kernel/`, with the `prism-code` version the registry pins:
+
 ```sh
-npx prism-code@latest init my-app
-cd my-app
-npx prism-code check
-npx prism-code build
+npx -y prism-code@0.11.5 check
+npx -y prism-code@0.11.5 build
 ```
 
-`init` writes this template from the copy `prism-code` carries, each file
-admitted by its BLAKE3 label, so it reads nothing from the network. `check` and
-`build` need no container, toolchain, workflow or server.
+`check` and `build` need no container, toolchain, workflow or server. The
+folder was started from the UOR Prism template with `prism-code init`.
 
-A Prism application is modeled in [LexLean](https://github.com/UOR-Foundation/LexLean),
+A Prism application is modeled in [LexLean](https://github.com/UOR-Foundation/lexlean),
 proved by Lean's kernel, and built by [`prism-code`](https://www.npmjs.com/package/prism-code)
 into a holo: one content-addressed archive that holds the model, the
 WebAssembly guest, its view and its acceptance vectors. Anyone can check a holo
@@ -31,24 +32,21 @@ before it runs, offline, with `prism-code verify`.
 | **Typed refusals** | A registered failure names the exact refusal it answers, and `build` refuses it unless an acceptance vector answered with that refusal is replayed. |
 | **A bound policy** | `template.lock` binds the universal policy files by BLAKE3 label, and `check` refuses one that changed. |
 
-## The template is a Prism application
+## What it decides
 
-`app/` is the smallest Prism app that is still a whole one: one claim, one
-scenario, one theorem and one acceptance vector. It answers every request with
-the request itself, and Lean proves it does:
+The protocol is plain text, every number six digits:
 
 ```
-theorem answers_with_the_request : dispatch request = request
+keep <position> <view> <index>    -> keep | drop
+name <own> <verified> <held>      -> take | pass
+anything else                     -> invalid request
 ```
 
-The claim is registered as `APP-01` in `model/ids.toml`, specified in
-`features/suites/app.feature`, and replayed by `build` on the request `hello`.
-Grow it into your app in the order `AGENTS.md` sets: a row, a scenario, then
-the model, its theorem and its vectors.
-
-The app is named `template` here. `prism-code init <name>` writes it with your
-app's name instead, in the places [TEMPLATE-CONTRACT.md](TEMPLATE-CONTRACT.md)
-lists, so `build` writes `<name>.holo` from the first run.
+The claims are registered as `REG-01` to `REG-05` in `model/ids.toml`,
+specified in `features/suites/`, proved by 8 theorems in `app/src/App.lex.tex`,
+and listed in [CONFORMANCE.md](CONFORMANCE.md). `build` replays 26 acceptance
+vectors. Change it in the order `AGENTS.md` sets: a row, a scenario, then the
+model, its theorem and its vectors.
 
 ## Everyday commands
 
@@ -62,12 +60,11 @@ lists, so `build` writes `<name>.holo` from the first run.
 
 [AGENTS.md](AGENTS.md) holds the rules R1 to R6 and the required order of work.
 Read it first. Every refusal `check` reports names the rule it enforces.
-`init` also writes the Prism skill into `.claude/skills/prism` and
+The Prism skill `init` wrote is in `.claude/skills/prism` and
 `.agents/skills/prism`.
 
-Repositories generated from this template are already Qortara-initialized; do
-not re-append managed sections; keep `.qortara/` journals empty here. The kit
-these files came from is pinned in
+This folder came from the template already Qortara-initialized; do not
+re-append managed sections. The kit these files came from is pinned in
 [docs/qortara-template-pin.json](docs/qortara-template-pin.json).
 
 ## Repository layout
@@ -83,6 +80,6 @@ these files came from is pinned in
 [TEMPLATE-CONTRACT.md](TEMPLATE-CONTRACT.md) defines the inherited policy, the
 `template/2` register and the lock. [VERIFICATION.md](VERIFICATION.md) defines
 the acceptance boundary, and [TEMPLATE-VERIFICATION.md](TEMPLATE-VERIFICATION.md)
-records this repository's planted defects.
+records the planted defects of the template this folder was started from.
 
 Licensed under [MIT](LICENSE-MIT) or [Apache-2.0](LICENSE-APACHE).

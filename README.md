@@ -1,21 +1,46 @@
 # Prism registry
 
-A decentralized registry of every Prism app, addressed by BLAKE3 and kept in kappa.
+![Prism Registry: content-addressed discovery](docs/assets/readme-banner.webp)
 
-Every app made with `npx prism-code@latest init` is found on GitHub, built from source with a pinned prism-code,
-verified, and has every acceptance example replayed. Then it is written to every mirror: kappa nodes, `ghcr.io`, and
-a static copy on GitHub Pages. Nothing in the app's repository has to change, and no server has to run. A scheduled
-GitHub Action does all of it every 15 minutes.
+Finding a Prism application is useful only if the reader can verify that the downloaded bytes match the application that was indexed. Prism Registry discovers candidate apps, checks their artifacts and acceptance examples, and publishes a content-addressed index across independent mirrors.
 
-No mirror is trusted. Every app is named by the BLAKE3 of its bytes, and the index by the BLAKE3 of its canonical
-JSON. A reader checks both, and mirrors agree exactly when their index hashes are equal.
+Start with the [read-only verification example](#first-read-only-check), then inspect [how apps are listed](#how-an-app-gets-listed) and the [known limits](#not-yet-done). The registry's checks do not establish that every Prism app on GitHub has been found, that an app is safe for every use, or that every mirror is currently reachable.
+
+[![Registry tests](https://github.com/UOR-Foundation/prism-registry/actions/workflows/test.yml/badge.svg)](https://github.com/UOR-Foundation/prism-registry/actions/workflows/test.yml)
+
+## Contents
+
+- [First read-only check](#first-read-only-check)
+- [How an app gets listed](#how-an-app-gets-listed)
+- [BLAKE3 identities](#blake3-all-the-way-down)
+- [Decentralized design](#decentralized-by-construction)
+- [Run it](#run-it)
+- [Automation](#automation)
+- [Prism App Store integration](#the-prism-app-store)
+- [Forks that stand in](#forks-that-stand-in)
+- [Opting out](#opting-out)
+- [Known limits](#not-yet-done)
+- [Repositories folded in](#repositories-folded-in)
+- [Architecture](docs/README.md) · [Verification](VERIFICATION.md) · [Governance](GOVERNANCE.md) · [Security](SECURITY.md)
+
+## First read-only check
+
+From a checkout of this repository, with Node.js 22 or later, Git and network access to GitHub and npm:
+
+```sh
+npm ci
+node bin/prism-registry.mjs index --include humuhumu33/Casino --only --no-seeds --dry-run
+```
+
+The command uses the pinned package dependencies and requests one candidate, without writing registry mirrors. Expect a JSON report with an `index` digest, `apps` and `rejected` counts, and `mirrors` results. A successful listing has one admitted app and no rejection; if the external repository has changed or cannot be verified, inspect the rejection rather than treating discovery as proof. This example is source-checked, not a fresh observed execution. The [integration tests](test/registry.test.mjs) exercise local mirrors; they also require network access. The package is private (not a published npm CLI); the package manifest declares MIT OR Apache-2.0, but root licensing remains unresolved in [GOVERNANCE.md](GOVERNANCE.md).
 
 ## How an app gets listed
 
 1. **Found.** The registry finds the app through any of these, and the app needs none of them in particular:
    - GitHub code search for the template's marks: `template.lock` naming `UOR-Foundation/template`, `prism.project`,
      and a `prism.toml` with a `[model]` section. The workflow's own token is enough.
-   - Every public repository of a known owner, checked for the same marks. This needs no token.
+   - Every public repository of a known owner, checked for `prism.project` or `template.lock` at its root. This needs
+     no token.
    - Pages sites serving `app.json` beside `app.holo`.
    - The `prism-app` topic, which lists an app at once.
    - The previous registry at registry.uor.foundation.
@@ -82,6 +107,10 @@ node bin/prism-registry.mjs index --mirror dir://./mirror --dry-run      # disco
 node bin/prism-registry.mjs index --mirror https://kappa.example.org/prism --mirror ghcr.io/<owner>/prism-registry
 node bin/prism-registry.mjs read  --mirror https://kappa.example.org/prism --store
 node bin/prism-registry.mjs site  --mirror ghcr.io/<owner>/prism-registry --out site --base https://<owner>.github.io/prism-registry
+# the same index run in three steps, as the scheduled workflow runs it on three runners:
+node bin/prism-registry.mjs discover --out candidates.json                  # prints the file's SHA-256
+node bin/prism-registry.mjs build    --candidates candidates.json --emit batch   # no token; reads the mirrors, writes none
+node bin/prism-registry.mjs publish  --candidates candidates.json --sha256 <hex> --from batch   # checks the batch, writes every mirror
 npm test                                                                # end to end on two local mirrors
 ```
 
@@ -92,31 +121,53 @@ The rest of the configuration comes from the environment:
 | `PRISM_MIRRORS` | Mirrors, comma separated. |
 | `PRISM_MIRROR_TOKENS` | Static bearer tokens for kappa nodes, as JSON from host to token. |
 | `GITHUB_TOKEN` | Used for GitHub's API and `ghcr.io`. |
-| `PRISM_DISCOVERY_TOKEN` | A token that lets code search reach owners the registry has never seen. |
+| `PRISM_DISCOVERY_TOKEN` | Optional. Used for GitHub's API and code search in place of `GITHUB_TOKEN`. |
 
-No token is ever given to a build.
+No token is ever given to a build. The `build` command refuses to run while any of these token variables is set;
+`PRISM_MIRRORS` holds no token and is allowed.
 
 ## Automation
 
-- **`.github/workflows/index.yml`** runs every 15 minutes. It always writes `ghcr.io/<owner>/prism-registry`,
-  using `GITHUB_TOKEN`, so there is no secret to create. It also writes every kappa node in the repository variable
-  `KAPPA_MIRRORS`, using the tokens in the secret `KAPPA_MIRROR_TOKENS`. Then it publishes the static mirror to Pages.
+- **`.github/workflows/index.yml`** runs every 15 minutes, as five jobs on five runners. `discover` finds the
+  candidates. `build` builds and verifies every app with no secret and no write permission. `publish`, in the
+  `registry-publish` environment, checks what the build job handed over (`src/batch.mjs`) and runs no build. It
+  always writes `ghcr.io/<owner>/prism-registry`, using `GITHUB_TOKEN`, so there is no secret to create. It also
+  writes every kappa node in the repository variable `KAPPA_MIRRORS`, using the tokens in the secret
+  `KAPPA_MIRROR_TOKENS`, and writes the static mirror. `store` builds the Prism App Store into that mirror (see
+  below), with no secret and no write permission, and checks the whole Pages artifact. `deploy` publishes it and
+  builds nothing. If the store job fails, nothing is deployed and the site already live stays as it is.
 - **`.github/workflows/test.yml`** runs the end-to-end tests. It also builds a kappa node from
-  UOR-Foundation/kappa-registry at a pinned commit, indexes an app into it twice, checks that the index BLAKE3 is
+  the pinned [Kappa source tree](kappa/), indexes an app into it twice, checks that the index BLAKE3 is
   unchanged, and fetches the holo back by its BLAKE3 address.
+- **`.github/workflows/store.yml`** is the store's admission gate on a pull request that changes it: the committed
+  store must check, build and verify with its pinned prism-code, leave no drift, and refuse a planted drift in its
+  generated `CONFORMANCE.md`.
 
 ## The Prism App Store
 
-The static mirror serves `index/current.json` in the exact shape registry.uor.foundation serves
-(`prism/index-pointer/2`). So the store's `tools/catalog.mjs` reads this registry by changing one URL:
+The store's source is [`store/`](store/), folded in from UOR-Foundation/prism-app-store with its history. It is
+published at <https://uor-foundation.github.io/prism-registry/store/>, on this site, beside the index it lists.
 
-```diff
--const POINTER = "https://registry.uor.foundation/index/current.json";
-+const POINTER = "https://<owner>.github.io/prism-registry/index/current.json";
-```
+On every index run the `store` job:
 
-Checked locally: the store's unchanged `catalog.mjs` read this pointer and listed Casino, with 122 of 122 examples
-and its holo served from `holo/<address>.holo`.
+1. carries the published store unchanged, each file checked against the SHA-256 in `store/manifest.json`, when the
+   index this run published and the `store/` tree are the ones it was built from; otherwise
+2. restores the covers the published store carries, writes the catalog from the index the `publish` job has just
+   written (`store/tools/catalog.mjs --pointer`, which checks the snapshot against its pointer's SHA-256 as it does
+   over the network), and checks, builds and verifies the store with its pinned `prism-code@0.11.3`;
+3. lays it out at `store/` (`node bin/prism-registry.mjs store-site`): the page redirects into the holospace and
+   names the holo by its address, `holo/<blake3>.holo`. Up to eight holos that earlier pages named are carried,
+   each checked against its address, including the one the store's old address last served, so a page cached
+   before a deploy still finds its bytes;
+4. checks the whole artifact (`pages-check`): the pointer, snapshot and canonical index, every holo against its
+   name, the store written from this very index, and every store file against its manifest.
+
+The store's old address, <https://uor-foundation.github.io/prism-app-store/>, redirects to the address above. Its
+source repository moved to the archive organization and no longer serves that address, so the redirect page is
+kept in [uor-foundation.github.io](https://github.com/UOR-Foundation/uor-foundation.github.io/tree/main/prism-app-store).
+Inside this registry the store is discovered from `store/` like the kernel is from `kernel/`
+(`apps/uor-foundation/prism-registry/store`); the name `uor-foundation/prism-registry` stays with the kernel,
+which comes first in the index.
 
 ## Forks that stand in
 
@@ -145,3 +196,14 @@ index = false
   listed only if its Pages site serves its holo.
 - **Kept rejections.** When an unchanged repository is skipped, its earlier rejections are not carried into the new
   signals.
+
+## Repositories folded in
+
+Use the local folder for current work. The archive preserves the original repository at the time of migration.
+
+| Current folder | Archived source | Source commit | Notes |
+| --- | --- | --- | --- |
+| [`kappa-distribution/`](kappa-distribution/) | [kappa-distribution](https://github.com/The-UOR-Foundation-Archive/kappa-distribution) | `4cb244dde08d` | A distribution scaffold with no code yet. It has an MIT licence file. Its workflow under `kappa-distribution/.github/` doesn't run from a subfolder. |
+| [`holo-search/`](holo-search/) | [holo-search](https://github.com/The-UOR-Foundation-Archive/holo-search) | `271fa77cfd03` | The holo-search Prism app (search over registry listings). Its MIT and Apache-2.0 licence files come with it. Its PrismPM build, deploy and Pages workflows under `holo-search/.github/` don't run from a subfolder. |
+| [`store/`](store/) | [prism-app-store](https://github.com/The-UOR-Foundation-Archive/prism-app-store) | `07a64b452d07` | The Prism App Store, a Prism app. Its MIT and Apache-2.0 licence files come with it. Its two workflows are replaced by the `store` job in `index.yml` and by `store.yml`. |
+| [`kappa/`](kappa/) | [kappa-registry](https://github.com/The-UOR-Foundation-Archive/kappa-registry) | `7661b6e8fcaa` | The Kappa node source, imported with its history. It has an MIT licence file; its `Cargo.toml` and README say MIT OR Apache-2.0. Its workflow under `kappa/.github/` doesn't run from a subfolder; `test.yml` builds the node from this folder. |

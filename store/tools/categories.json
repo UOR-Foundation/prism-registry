@@ -1,0 +1,16 @@
+{
+  "_": "Each listed app's category, by its repository in lower case: presentation only, chosen by the store from what the app is. An app with none here gets one read from its name and first sentence.",
+  "https://github.com/humuhumu33/casino": "Games",
+  "https://github.com/humuhumu33/prism-legal-chess": "Games",
+  "https://github.com/casey-allard/echobraid": "Education",
+  "https://github.com/afflom/me": "Productivity",
+  "https://github.com/afflom/verdant-engine": "Developer Tools",
+  "https://github.com/afflom/prism-serpent": "Games",
+  "https://github.com/afflom/karst-zero": "Games",
+  "https://github.com/afflom/frontiers-and-foundations": "Games",
+  "https://github.com/afflom/verdant-resonance": "Games",
+  "https://github.com/r4-laboratories/uor-cs1.618": "Games",
+  "https://github.com/hologram-technologies/holo-linux": "Developer Tools",
+  "https://github.com/trinityinvestor/casino": "Games",
+  "https://github.com/r4-laboratories/uor-roadrash": "Games"
+}
