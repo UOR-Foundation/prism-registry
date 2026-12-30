@@ -2,6 +2,7 @@
 // prism-registry: index every Prism app into kappa (and any OCI mirror), and read it back without trusting a mirror.
 //
 //   prism-registry index [--mirror <spec>]... [--include owner/name]... [--owner <owner>]... [--only] [--dry-run] [--no-seeds]
+//                        [--skills-from owner/name[@branch]]...   Q's published skills, from these publishers only
 //                        --only indexes just the --include repositories, with no search
 //   prism-registry read  [--mirror <spec>]... [--store] [--out <file>]
 //   prism-registry site  [--mirror <spec>]... --out <dir> --base <https url>   a static mirror for GitHub Pages
@@ -39,6 +40,7 @@ import { carryStore, checkPages, earlierHolos, layOutLegacy, layOutStore, restor
 import { fromSource } from '../src/acquire.mjs';
 import { verifyHolo } from '../src/verify.mjs';
 import { fetchWithin } from '../src/util.mjs';
+import { sourceOf } from '../src/skills.mjs';
 
 const SEED_INDEX = 'https://registry.uor.foundation/index/current.json';
 const DEFAULT_OWNERS = ['UOR-Foundation', 'afflom', 'Hologram-Technologies'];
@@ -57,6 +59,7 @@ const { positionals, values } = parseArgs({
     out: { type: 'string' },
     builds: { type: 'string' },
     base: { type: 'string' },
+    'skills-from': { type: 'string', multiple: true },
     candidates: { type: 'string' },
     sha256: { type: 'string' },
     emit: { type: 'string' },
@@ -113,8 +116,9 @@ if (command === 'index') {
     only: values.only ?? false,
     dryRun: values['dry-run'] ?? false,
     builds: Number(values.builds ?? 2),
+    skillSources: [...(values['skills-from'] ?? []), ...(process.env.PRISM_SKILL_SOURCES ?? '').split(',').map((x) => x.trim()).filter(Boolean)].map(sourceOf),
   });
-  await out({ index: result.blake3, apps: result.index.apps.length, rejected: result.rejected.length, mirrors: result.mirrors });
+  await out({ index: result.blake3, apps: result.index.apps.length, rejected: result.rejected.length, mirrors: result.mirrors, ...(result.skills ? { skills: result.skills.blake3, skillsListed: result.skills.index.skills.length, skillsRejected: result.skills.rejected.length } : {}) });
 } else if (command === 'discover') {
   if (!values.out) throw new Error('discover needs --out');
   const candidates = await discoverCandidates({
