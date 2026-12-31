@@ -29,10 +29,10 @@ From a checkout of this repository, with Node.js 22 or later, Git and network ac
 
 ```sh
 npm ci
-node bin/prism-registry.mjs index --include humuhumu33/Casino --only --no-seeds --dry-run
+node bin/prism-registry.mjs index --include UOR-Foundation/community --only --no-seeds --dry-run
 ```
 
-The command uses the pinned package dependencies and requests one candidate, without writing registry mirrors. Expect a JSON report with an `index` digest, `apps` and `rejected` counts, and `mirrors` results. A successful listing has one admitted app and no rejection; if the external repository has changed or cannot be verified, inspect the rejection rather than treating discovery as proof. This example is source-checked, not a fresh observed execution. The [integration tests](test/registry.test.mjs) exercise local mirrors; they also require network access. The package is private (not a published npm CLI); the package manifest declares MIT OR Apache-2.0, but root licensing remains unresolved in [GOVERNANCE.md](GOVERNANCE.md).
+The command uses the pinned package dependencies and requests one Foundation repository, without writing registry mirrors. Expect a JSON report with an `index` digest, `apps` and `rejected` counts, and `mirrors` results. At the recorded Community revision `138abaeeb69c2f01a0e100638ebdbd0889796da6`, a local pinned-source replay built and verified Q with 248 of 248 examples passing and one admitted app. The command above follows the current default branch, so the count and digest can change; inspect any rejection rather than treating discovery as proof. This replay did not qualify a live Kappa node or publication. The [integration tests](test/registry.test.mjs) exercise local mirrors; they also require network access. The package is private (not a published npm CLI). [LICENSE](LICENSE) declares the MIT or Apache-2.0 choice only for eligible Foundation-owned original root-level work; separately licensed materials retain their own terms and notices.
 
 ## How an app gets listed
 
@@ -67,9 +67,10 @@ Each entry carries the holo's own identities, as prism-code computes them:
 | `application` | The app's identity across rebuilds. |
 | `model`, `guest`, `view` | The model, the compiled program and the page, each by its own BLAKE3. |
 
-Builds are reproducible. The same commit built with the same prism-code gives the same `address`. Casino built from
-two clean clones, and the author's own local build, all gave `blake3:e7f46df8…`. So anyone can confirm a listing by
-rebuilding it.
+A reproducible build matches the same commit, compiler and inputs to the same `address`. A reader can
+check a listing by independently rebuilding those inputs. In the recorded local Community Q replay, the first
+build and an unchanged incremental pass returned the same index BLAKE3; the second reused the first artifact.
+That demonstrates unchanged-input reuse, not two independent clean rebuilds or live mirror agreement.
 
 ## Decentralized by construction
 
@@ -102,7 +103,7 @@ Node.js 22 or later.
 
 ```sh
 npm ci
-node bin/prism-registry.mjs check humuhumu33/Casino                       # build and verify one app, as the registry would
+node bin/prism-registry.mjs check UOR-Foundation/community              # build and verify one repository, as the registry would
 node bin/prism-registry.mjs index --mirror dir://./mirror --dry-run      # discover, build and verify everything; write nothing
 node bin/prism-registry.mjs index --mirror https://kappa.example.org/prism --mirror ghcr.io/<owner>/prism-registry
 node bin/prism-registry.mjs read  --mirror https://kappa.example.org/prism --store
